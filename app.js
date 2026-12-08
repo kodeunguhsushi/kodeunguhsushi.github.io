@@ -29,6 +29,8 @@ const previousAccount = readSignIn();
 let activeAccount = hasAccount(previousAccount) ? previousAccount : null;
 
 let reviewView = "mine";
+let reviewLoginRequest = null;
+const expandedComments = new Map();
 
 const byId = (id) => document.getElementById(id);
 const accountTrigger = byId("account-trigger");
@@ -188,6 +190,116 @@ function showPhoto(src) {
   photoDialog.showModal();
 }
 
+function setupReviewDiscussion(card, reviewId) {
+  const likeButton = card.querySelector(".review-like");
+  const likeCount = card.querySelector(".like-count");
+  const heartIcon = card.querySelector(".heart-icon");
+  const commentButton = card.querySelector(".comment-toggle");
+  const commentCount = card.querySelector(".comment-count");
+  const commentPanel = card.querySelector(".comment-panel");
+  const commentList = card.querySelector(".comment-list");
+  const commentForm = card.querySelector(".comment-form");
+  const commentField = commentForm.querySelector("textarea");
+  const commentLogin = card.querySelector(".comment-login");
+  const error = card.querySelector(".review-action-error");
+
+  card.id = `review-${reviewId}`;
+  commentPanel.id = `comments-${reviewId}`;
+  commentButton.setAttribute("aria-controls", commentPanel.id);
+  commentForm.hidden = !activeAccount;
+  commentLogin.hidden = Boolean(activeAccount);
+
+  function renderLikes() {
+    const peopleWhoLiked = saved.likes?.[reviewId] || [];
+    const liked = peopleWhoLiked.includes(activeAccount);
+    heartIcon.textContent = liked ? "♥" : "♡";
+    likeCount.textContent = peopleWhoLiked.length;
+    likeButton.setAttribute("aria-label", `하트 ${peopleWhoLiked.length}개`);
+    likeButton.setAttribute("aria-pressed", String(liked));
+  }
+
+  function renderComments() {
+    const oldReplies = [...(initialReplies[reviewId] || []), ...(saved.replies[reviewId] || [])];
+    const comments = [
+      ...oldReplies.map((text) => ({ author: "crew", text })),
+      ...(saved.comments?.[reviewId] || []),
+    ];
+    commentCount.textContent = comments.length;
+    commentList.hidden = comments.length === 0;
+    commentList.replaceChildren(...comments.map(({ author, text }) => {
+      const row = document.createElement("li");
+      const name = document.createElement("strong");
+      name.textContent = author === "crew" ? "운영진" : displayProfile(author).name;
+      const message = document.createElement("p");
+      message.className = "comment-text";
+      message.textContent = text;
+      row.append(name, message);
+      return row;
+    }));
+  }
+
+  function expandComments(open) {
+    commentPanel.hidden = !open;
+    commentButton.setAttribute("aria-expanded", String(open));
+  }
+
+  likeButton.addEventListener("click", () => {
+    const account = activeAccount;
+    if (!account) {
+      openAccountDialog({ reviewId, target: ".review-like" });
+      return;
+    }
+    error.textContent = "";
+    try {
+      saveChanges((state) => {
+        const previous = state.likes?.[reviewId] || [];
+        const next = previous.includes(account) ? previous.filter((id) => id !== account) : [...previous, account];
+        return { ...state, likes: { ...state.likes, [reviewId]: next } };
+      });
+    } catch {
+      error.textContent = "하트를 저장하지 못했어요. 다시 시도해 주세요.";
+      return;
+    }
+    renderLikes();
+  });
+
+  commentButton.addEventListener("click", () => {
+    const open = commentPanel.hidden;
+    expandedComments.set(reviewId, open);
+    expandComments(open);
+  });
+  commentLogin.addEventListener("click", () => {
+    openAccountDialog({ reviewId, target: ".comment-form textarea" });
+  });
+  commentForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (!activeAccount) return;
+    const text = commentField.value.trim();
+    if (!text) {
+      error.textContent = "댓글 내용을 입력해 주세요.";
+      return;
+    }
+    error.textContent = "";
+    const comment = { author: activeAccount, text };
+    try {
+      saveChanges((state) => ({
+        ...state,
+        comments: { ...state.comments, [reviewId]: [...(state.comments?.[reviewId] || []), comment] },
+      }));
+    } catch {
+      error.textContent = "댓글을 저장하지 못했어요. 다시 시도해 주세요.";
+      return;
+    }
+    commentForm.reset();
+    renderComments();
+    announce.textContent = "댓글을 등록했어요.";
+  });
+
+  renderLikes();
+  renderComments();
+  expandComments(expandedComments.get(reviewId) ?? !commentList.hidden);
+}
+
 function renderReview(review) {
   const card = reviewTemplate.content.firstElementChild.cloneNode(true);
   const profile = displayProfile(review.author);
@@ -227,43 +339,7 @@ function renderReview(review) {
   });
   gallery.hidden = review.photos.length === 0;
 
-  const replies = [...(initialReplies[review.id] || []), ...(saved.replies[review.id] || [])];
-  card.querySelector(".comment-count").textContent = replies.length;
-  const replyList = card.querySelector(".replies");
-  for (const text of replies) {
-    const row = document.createElement("p");
-    const name = document.createElement("strong");
-    const message = document.createElement("span");
-    name.textContent = "운영진";
-    message.className = "reply-text";
-    message.textContent = text;
-    row.append(name, message);
-    replyList.append(row);
-  }
-
-  const replyForm = card.querySelector(".reply");
-  replyForm.hidden = activeAccount !== "crew";
-  replyForm.addEventListener("submit", (event) => {
-    event.preventDefault();
-    const field = replyForm.querySelector("textarea");
-    const error = replyForm.querySelector(".error");
-    const message = field.value.trim();
-    if (!message) {
-      error.textContent = "댓글 내용을 입력해 주세요.";
-      return;
-    }
-    try {
-      saveChanges((state) => ({
-        ...state,
-        replies: { ...state.replies, [review.id]: [...(state.replies[review.id] || []), message] },
-      }));
-    } catch {
-      error.textContent = "브라우저에 댓글을 저장하지 못했습니다.";
-      return;
-    }
-    render();
-    announce.textContent = "운영진 댓글을 등록했습니다.";
-  });
+  setupReviewDiscussion(card, review.id);
   return card;
 }
 
@@ -399,8 +475,9 @@ byId("new-review").addEventListener("click", () => {
 document.querySelectorAll("[data-close]").forEach((button) => {
   button.addEventListener("click", () => byId(button.dataset.close).close());
 });
-function openAccountDialog() {
+function openAccountDialog(request = null) {
   saved = readSaved();
+  reviewLoginRequest = request;
   const signedIn = Boolean(activeAccount);
   byId("account-title").textContent = signedIn ? "내 프로필" : "로그인";
   byId("account-login-view").hidden = signedIn;
@@ -429,15 +506,18 @@ function renderLoginOptions() {
 }
 
 function selectAccount(account) {
+  const request = reviewLoginRequest;
+  reviewLoginRequest = null;
   activeAccount = account;
-  reviewView = "mine";
+  reviewView = account && request ? "all" : "mine";
   storeSignIn(account);
   accountDialog.close();
   render();
-  accountTrigger.focus();
+  const target = account && request && byId(`review-${request.reviewId}`)?.querySelector(request.target);
+  (target || accountTrigger).focus();
 }
 
-accountTrigger.addEventListener("click", openAccountDialog);
+accountTrigger.addEventListener("click", () => openAccountDialog());
 signOut.addEventListener("click", () => selectAccount(null));
 reviewViewButtons.forEach((button) => button.addEventListener("click", () => {
   reviewView = button.dataset.view;

@@ -12,11 +12,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..900&amp;display=swap">
   <link rel="stylesheet" href="./maplibre-gl.css">
-  <link rel="stylesheet" href="./style.css?v=blue-gray">
+  <link rel="stylesheet" href="./style.css?v=review-actions">
   <script src="./kakao-maps.js" data-kakao-maps-key="9cca2c91d44d347af6a253d596c06b08" defer></script>
   <script src="./google-maps.js?v=map-search" data-google-maps-key="AIzaSyAsbT01iz8ZkPuL5cWgd87Yfi_LML6bKAY" data-google-map-id="b03e394f5cefa157fd13182b" defer></script>
   <script src="./profile-data.js" defer></script>
-  <script src="./app.js?v=account-profile" defer></script>
+  <script src="./app.js?v=review-actions" defer></script>
   <script src="./maplibre-gl.js" defer></script>
   <script src="./banner-map.js?v=blue-gray" defer></script>
 </head>
@@ -61,7 +61,7 @@
       </div>
     </section>
     <div class="frame review-area">
-      <p class="sample-note">체험용 예시입니다. 작성한 내용과 사진은 이 브라우저에만 저장됩니다.</p>
+        <p class="sample-note">체험용 예시입니다. 후기, 사진, 하트와 댓글은 이 브라우저에만 저장됩니다.</p>
       <div class="workspace guest" id="workspace">
         <aside class="profile" id="profile-sidebar" aria-labelledby="profile-title" hidden>
           <p class="small-label" id="profile-title">체험 프로필</p>
@@ -171,14 +171,20 @@
         <div class="byline"><span class="avatar mini" aria-hidden="true"></span><strong class="author"></strong><span class="date muted"></span></div>
         <h3 class="restaurant" hidden></h3>
         <p class="review-body"></p>
-        <section class="comments" aria-label="운영진 댓글">
-          <h4>운영진 댓글 <span class="comment-count"></span></h4>
-          <div class="replies"></div>
-          <form class="reply" hidden>
-            <label>운영진 답글<textarea rows="2" maxlength="500" placeholder="참가자에게 답글을 남겨 보세요." required></textarea></label>
-            <p class="error" role="alert"></p>
-            <button type="submit" class="secondary">댓글 등록</button>
-          </form>
+        <section class="discussion" aria-label="후기 반응">
+          <div class="review-actions">
+            <button class="review-like" type="button" aria-label="하트 0개" aria-pressed="false"><span class="heart-icon" aria-hidden="true">♡</span><span class="like-count">0</span></button>
+            <button class="comment-toggle" type="button" aria-expanded="false">댓글 <span class="comment-count">0</span></button>
+          </div>
+          <p class="error review-action-error" role="alert"></p>
+          <div class="comment-panel" hidden>
+            <ul class="comment-list" aria-label="댓글 목록" hidden></ul>
+            <form class="comment-form" hidden>
+              <label>댓글 쓰기<textarea rows="2" maxlength="500" placeholder="후기에 댓글을 남겨 보세요." required></textarea></label>
+              <button type="submit" class="secondary">댓글 등록</button>
+            </form>
+            <button class="secondary comment-login" type="button" hidden>로그인하고 댓글 달기</button>
+          </div>
         </section>
       </div>
     </article>

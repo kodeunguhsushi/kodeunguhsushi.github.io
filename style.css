@@ -106,20 +106,26 @@ h2 { font-size: clamp(1.35rem, 4vw, 1.7rem); line-height: 1.24; letter-spacing: 
 .review .restaurant { margin-top: 12px; font-size: clamp(1.2rem, 2.25vw, 1.55rem); font-weight: 850; line-height: 1.28; letter-spacing: -.04em; overflow-wrap: anywhere; }
 .restaurant a { color: inherit; text-underline-offset: .18em; }
 .review-body { margin-top: 7px; }
-.review-body, .reply-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.review-body, .comment-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .photos { display: flex; gap: 2px; }
 .photos button { flex: 1 1 0; min-width: 0; border: 0; padding: 0; aspect-ratio: 3 / 2; overflow: hidden; background: var(--accent-light); }
 .photos button:only-child { aspect-ratio: 1.8; }
 .photos button:focus-visible { outline-offset: -4px; }
 .photos img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.comments { margin-top: 16px; border-top: 1px solid var(--rule); padding-top: 13px; }
-.comments h4 { font-size: .95rem; }
-.comment-count { color: var(--accent-ink); }
-.replies p { background: var(--paper); border-radius: 8px; padding: 9px 12px; margin-top: 7px; }
-.replies p strong { margin-right: 7px; font-size: .87rem; }
-.reply { margin-top: 12px; }
-.reply textarea { display: block; margin-top: 4px; font-weight: 400; }
-.reply .error:empty { margin: 5px 0; }
+.discussion { margin-top: 16px; border-top: 1px solid var(--rule); padding-top: 10px; }
+.review-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.review-actions button { display: inline-flex; align-items: center; gap: 5px; min-height: 42px; border: 1px solid transparent; border-radius: 8px; padding: 3px 10px; background: var(--paper); color: var(--muted); font-size: .875rem; font-weight: 750; }
+.review-actions button:hover, .comment-toggle[aria-expanded="true"] { background: var(--accent-light); color: var(--accent-ink); }
+.review-actions .review-like[aria-pressed="true"] { background: #fff0f3; color: #b62553; }
+.heart-icon { font-size: 1.25rem; line-height: 1; }
+.review-action-error:empty { margin: 0; }
+.comment-panel { margin-top: 10px; }
+.comment-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.comment-list li { background: var(--paper); border-radius: 8px; padding: 8px 11px; overflow-wrap: anywhere; }
+.comment-list strong { display: block; font-size: .82rem; color: var(--accent-ink); }
+.comment-text { margin-top: 2px; font-size: .9rem; }
+.comment-list:not([hidden]) + .comment-form, .comment-list:not([hidden]) ~ .comment-login { margin-top: 9px; }
+.comment-form textarea { display: block; margin: 4px 0 6px; font-weight: 400; }
 .empty { padding: 20px; color: var(--muted); }
 dialog { border: 1px solid var(--rule); border-radius: 18px; width: min(520px, calc(100% - 28px)); background: var(--panel); color: var(--ink); padding: clamp(16px, 4vw, 24px); max-height: min(88dvh, 800px); }
 dialog::backdrop { background: #14213577; }
