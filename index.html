@@ -4,18 +4,21 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <meta name="theme-color" content="#2f1d16">
+  <meta name="theme-color" content="#20291e">
   <meta name="description" content="참가자 프로필로 음식점 사진 후기를 올리고 운영진 댓글을 확인하는 체험 페이지">
   <title>고등어봉초밥</title>
   <link rel="icon" type="image/png" href="./mackerel-sushi.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..900&amp;display=swap">
   <link rel="stylesheet" href="./maplibre-gl.css">
-  <link rel="stylesheet" href="./style.css?v=review-body">
+  <link rel="stylesheet" href="./style.css?v=pine">
   <script src="./kakao-maps.js" data-kakao-maps-key="9cca2c91d44d347af6a253d596c06b08" defer></script>
   <script src="./google-maps.js?v=map-search" data-google-maps-key="AIzaSyAsbT01iz8ZkPuL5cWgd87Yfi_LML6bKAY" data-google-map-id="b03e394f5cefa157fd13182b" defer></script>
   <script src="./profile-data.js" defer></script>
   <script src="./app.js?v=account-profile" defer></script>
   <script src="./maplibre-gl.js" defer></script>
-  <script src="./banner-map.js?v=location-controls" defer></script>
+  <script src="./banner-map.js?v=pine" defer></script>
 </head>
 <body>
   <header class="top">
@@ -27,66 +30,71 @@
       </button>
     </div>
   </header>
-  <main class="frame">
+  <main>
     <section class="hero" aria-labelledby="hero-title">
-      <div class="hero-copy">
-        <h1 id="hero-title">고등어봉초밥</h1>
-        <p class="hero-intro">맛집을 찾고, 다녀온 곳의 후기를 나눠요.</p>
-        <form class="map-search" id="map-place-form" role="search" aria-label="지도에서 맛집 검색">
-          <label class="sr-only" for="map-place-query">음식점 이름 또는 지역</label>
-          <input id="map-place-query" name="query" type="search" maxlength="80" placeholder="예: 동꾼, 문래 맛집" required>
-          <button type="submit" class="primary">맛집 검색</button>
-        </form>
-      </div>
-      <section class="map-search-panel" id="map-search-panel" aria-label="지도 맛집 검색 결과" hidden>
-        <p id="map-place-status" class="place-search-status" role="status"></p>
-        <div id="map-place-results" class="map-place-results" tabindex="-1" hidden></div>
-      </section>
-      <div class="hero-map-panel" role="region" aria-label="후기 장소 지도">
-        <div class="map-canvas">
-          <div class="hero-map" id="banner-map" inert></div>
-          <a class="map-fallback" id="banner-map-fallback" href="https://www.google.com/maps/search/?api=1&amp;query=문래역" target="_blank" rel="noopener">구글맵에서 문래·영등포 보기</a>
-          <button type="button" id="locate-me" aria-label="내 위치 활성화" title="내 위치 활성화" hidden><span class="locate-icon" aria-hidden="true"></span></button>
+      <div class="frame hero-layout">
+        <div class="hero-copy">
+          <h1 id="hero-title">고등어봉초밥</h1>
+          <p class="hero-intro">맛집을 찾고, 다녀온 곳의 후기를 나눠요.</p>
+          <form class="map-search" id="map-place-form" role="search" aria-label="지도에서 맛집 검색">
+            <label class="sr-only" for="map-place-query">음식점 이름 또는 지역</label>
+            <input id="map-place-query" name="query" type="search" maxlength="80" placeholder="예: 동꾼, 문래 맛집" required>
+            <button type="submit" class="primary">맛집 검색</button>
+          </form>
         </div>
-        <div class="map-location-feedback">
-          <p id="location-status" role="status"></p>
-          <button type="button" id="pick-location" hidden>지도에서 직접 선택</button>
-        </div>
+        <section class="map-search-panel" id="map-search-panel" aria-label="지도 맛집 검색 결과" hidden>
+          <p id="map-place-status" class="place-search-status" role="status"></p>
+          <div id="map-place-results" class="map-place-results" tabindex="-1" hidden></div>
+        </section>
+        <section class="hero-map-panel" aria-labelledby="map-title">
+          <h2 class="map-heading" id="map-title">맛집 지도</h2>
+          <div class="map-canvas">
+            <div class="hero-map" id="banner-map" inert></div>
+            <a class="map-fallback" id="banner-map-fallback" href="https://www.google.com/maps/search/?api=1&amp;query=문래역" target="_blank" rel="noopener">구글맵에서 문래·영등포 보기</a>
+            <button type="button" id="locate-me" aria-label="내 위치 활성화" title="내 위치 활성화" hidden><span class="locate-icon" aria-hidden="true"></span></button>
+          </div>
+          <div class="map-location-feedback">
+            <p id="location-status" role="status"></p>
+            <button type="button" id="pick-location" hidden>지도에서 직접 선택</button>
+          </div>
+        </section>
       </div>
     </section>
-    <p class="sample-note">체험용 예시입니다. 작성한 내용과 사진은 이 브라우저에만 저장됩니다.</p>
-    <div class="workspace guest" id="workspace">
-      <aside class="profile" id="profile-sidebar" aria-labelledby="profile-title" hidden>
-        <p class="small-label" id="profile-title">체험 프로필</p>
-        <div class="profile-identity">
-          <span class="avatar" id="profile-avatar" aria-hidden="true"></span>
-          <div>
-            <strong id="profile-name"></strong>
-            <p id="profile-role" class="muted"></p>
-            <p id="profile-birthday" class="muted" hidden></p>
+    <div class="frame review-area">
+      <p class="sample-note">체험용 예시입니다. 작성한 내용과 사진은 이 브라우저에만 저장됩니다.</p>
+      <div class="workspace guest" id="workspace">
+        <aside class="profile" id="profile-sidebar" aria-labelledby="profile-title" hidden>
+          <p class="small-label" id="profile-title">체험 프로필</p>
+          <div class="profile-identity">
+            <span class="avatar" id="profile-avatar" aria-hidden="true"></span>
+            <div>
+              <strong id="profile-name"></strong>
+              <p id="profile-role" class="muted"></p>
+              <p id="profile-birthday" class="muted" hidden></p>
+            </div>
           </div>
-        </div>
-        <button class="secondary" type="button" id="edit-profile">프로필 편집</button>
-      </aside>
-      <section class="reviews" aria-labelledby="reviews-title">
-        <div class="section-head">
-          <div>
-            <p class="small-label" id="review-count"></p>
-            <h2 id="reviews-title">전체 후기</h2>
+          <button class="secondary" type="button" id="edit-profile">프로필 편집</button>
+        </aside>
+        <section class="reviews" aria-labelledby="reviews-title">
+          <div class="section-head">
+            <div>
+              <p class="small-label" id="review-count"></p>
+              <h2 id="reviews-title">전체 후기</h2>
+            </div>
+            <button class="primary" type="button" id="new-review" hidden>후기 작성</button>
           </div>
-          <button class="primary" type="button" id="new-review" hidden>후기 작성</button>
-        </div>
-        <div class="review-view" id="review-view" role="group" aria-label="후기 모아 보기" hidden>
-          <button type="button" data-view="mine" aria-pressed="true">내 후기</button>
-          <button type="button" data-view="all" aria-pressed="false">전체 후기</button>
-        </div>
-        <p class="empty" id="empty" hidden>첫 후기를 남겨 보세요.</p>
-        <div id="review-list"></div>
-      </section>
+          <div class="review-view" id="review-view" role="group" aria-label="후기 모아 보기" hidden>
+            <button type="button" data-view="mine" aria-pressed="true">내 후기</button>
+            <button type="button" data-view="all" aria-pressed="false">전체 후기</button>
+          </div>
+          <p class="empty" id="empty" hidden>첫 후기를 남겨 보세요.</p>
+          <div id="review-list"></div>
+        </section>
+      </div>
+      <p id="announcement" class="sr-only" role="status"></p>
     </div>
-    <p id="announcement" class="sr-only" role="status"></p>
-    <footer class="frame site-footer"><a href="./info.html">이용 및 개인정보 안내</a></footer>
   </main>
+  <footer class="site-footer"><div class="frame"><a href="./info.html">이용 및 개인정보 안내</a></div></footer>
   <dialog id="account-dialog" aria-labelledby="account-title">
     <div class="dialog-head">
       <h2 id="account-title">로그인</h2>
@@ -158,19 +166,21 @@
   </dialog>
   <template id="review-template">
     <article class="review">
-      <div class="byline"><span class="avatar mini" aria-hidden="true"></span><strong class="author"></strong><span class="date muted"></span></div>
-      <h3 class="restaurant" hidden></h3>
-      <p class="review-body"></p>
       <div class="photos" hidden></div>
-      <section class="comments" aria-label="운영진 댓글">
-        <h4>운영진 댓글 <span class="comment-count"></span></h4>
-        <div class="replies"></div>
-        <form class="reply" hidden>
-          <label>운영진 답글<textarea rows="2" maxlength="500" placeholder="참가자에게 답글을 남겨 보세요." required></textarea></label>
-          <p class="error" role="alert"></p>
-          <button type="submit" class="secondary">댓글 등록</button>
-        </form>
-      </section>
+      <div class="review-detail">
+        <div class="byline"><span class="avatar mini" aria-hidden="true"></span><strong class="author"></strong><span class="date muted"></span></div>
+        <h3 class="restaurant" hidden></h3>
+        <p class="review-body"></p>
+        <section class="comments" aria-label="운영진 댓글">
+          <h4>운영진 댓글 <span class="comment-count"></span></h4>
+          <div class="replies"></div>
+          <form class="reply" hidden>
+            <label>운영진 답글<textarea rows="2" maxlength="500" placeholder="참가자에게 답글을 남겨 보세요." required></textarea></label>
+            <p class="error" role="alert"></p>
+            <button type="submit" class="secondary">댓글 등록</button>
+          </form>
+        </section>
+      </div>
     </article>
   </template>
 </body>

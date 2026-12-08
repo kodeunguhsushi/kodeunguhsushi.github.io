@@ -328,7 +328,7 @@ async function googleReviewPins(maps, map, AdvancedMarkerElement) {
 }
 
 async function startGoogleMap(maps) {
-  const [{ Map: GoogleMap }, { AdvancedMarkerElement }, { ControlPosition }] = await Promise.all([
+  const [{ Map: GoogleMap }, { AdvancedMarkerElement, PinElement }, { ControlPosition }] = await Promise.all([
     maps.importLibrary("maps"), maps.importLibrary("marker"), maps.importLibrary("core"),
   ]);
   const map = new GoogleMap(bannerMapContainer, {
@@ -358,6 +358,7 @@ async function startGoogleMap(maps) {
   const marker = new AdvancedMarkerElement({ zIndex: 2 });
   marker.append(createLocationDot());
   const searchMarker = new AdvancedMarkerElement({ zIndex: 4, title: "검색한 매장" });
+  searchMarker.append(new PinElement({ background: "#20291e", borderColor: "#fffef9", glyphColor: "#d7f762" }));
   const announcement = document.querySelector("#announcement");
   updateSearchMarker = () => {
     if (!searchPosition) {
