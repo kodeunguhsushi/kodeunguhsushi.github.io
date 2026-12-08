@@ -100,6 +100,16 @@ function clearRestaurantResults() {
   restaurantSelection.replaceChildren();
 }
 
+function orientRestaurantResults() {
+  const search = restaurantResults.firstElementChild;
+  const width = restaurantResults.clientWidth;
+  if (!search || !width) return;
+  const orientation = width < 360 ? "horizontal" : "vertical";
+  if (search.getAttribute("orientation") !== orientation) search.setAttribute("orientation", orientation);
+}
+
+new ResizeObserver(orientRestaurantResults).observe(restaurantResults);
+
 async function searchRestaurants() {
   clearRestaurantResults();
   const query = restaurantInput.value.trim();
@@ -111,7 +121,7 @@ async function searchRestaurants() {
   const unavailable = "구글맵 검색을 불러오지 못했어요. 다시 검색하거나 음식점 이름을 직접 입력해 주세요.";
   restaurantSearchStatus.textContent = "구글맵에서 검색하고 있어요.";
   try {
-    const search = await googleRestaurantSearch(query);
+    const search = await googleRestaurantSearch(query, { includePreview: true });
     if (version !== restaurantSearchVersion) return;
     search.addEventListener("gmp-load", () => {
       if (version !== restaurantSearchVersion) return;
@@ -138,6 +148,7 @@ async function searchRestaurants() {
     });
     restaurantResults.append(search);
     restaurantResults.hidden = false;
+    orientRestaurantResults();
   } catch {
     if (version === restaurantSearchVersion) restaurantSearchStatus.textContent = unavailable;
   }

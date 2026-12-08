@@ -121,6 +121,7 @@ dialog input, dialog textarea { margin-top: 4px; }
 .place-search-status:empty { margin-top: 0; }
 .place-detail-link { display: inline-flex; align-items: center; min-height: 34px; color: var(--accent-hover); font-size: .875rem; font-weight: 750; text-underline-offset: .18em; }
 .place-results { max-height: 13rem; overflow: auto; margin: 6px 0 0; padding: 3px; border: 1px solid var(--rule); border-radius: 9px; list-style: none; }
+.place-results:has(gmp-place-search[orientation="horizontal"]) { max-height: none; }
 .place-results gmp-place-search, .map-place-results gmp-place-search, .google-place-selection gmp-place-details-compact { display: block; width: 100%; }
 .map-search { display: flex; gap: 5px; margin-top: 19px; padding: 5px; border-radius: 12px; background: #fffaf3; }
 .map-search input { min-width: 0; min-height: 44px; border: 0; background: transparent; }
