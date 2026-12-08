@@ -9,12 +9,12 @@
   <title>고등어봉초밥</title>
   <link rel="icon" type="image/png" href="./mackerel-sushi.png">
   <link rel="stylesheet" href="./maplibre-gl.css">
-  <link rel="stylesheet" href="./style.css?v=map-panel">
+  <link rel="stylesheet" href="./style.css?v=map-search">
   <script src="./kakao-maps.js" data-kakao-maps-key="9cca2c91d44d347af6a253d596c06b08" defer></script>
-  <script src="./google-maps.js" data-google-maps-key="AIzaSyAsbT01iz8ZkPuL5cWgd87Yfi_LML6bKAY" data-google-map-id="b03e394f5cefa157fd13182b" defer></script>
+  <script src="./google-maps.js?v=map-search" data-google-maps-key="AIzaSyAsbT01iz8ZkPuL5cWgd87Yfi_LML6bKAY" data-google-map-id="b03e394f5cefa157fd13182b" defer></script>
   <script src="./app.js" defer></script>
   <script src="./maplibre-gl.js" defer></script>
-  <script src="./banner-map.js?v=map-panel-2" defer></script>
+  <script src="./banner-map.js?v=map-search" defer></script>
 </head>
 <body>
   <header class="top">
@@ -40,10 +40,6 @@
       <section class="map-search-panel" id="map-search-panel" aria-label="지도 맛집 검색 결과" hidden>
         <p id="map-place-status" class="place-search-status" role="status"></p>
         <div id="map-place-results" class="map-place-results" tabindex="-1" hidden></div>
-        <div id="map-place-details" hidden>
-          <button type="button" class="map-place-back" id="map-place-back"><span aria-hidden="true">←</span> 검색 결과</button>
-          <div id="map-place-card" class="google-place-selection"></div>
-        </div>
       </section>
       <div class="hero-map-panel" role="region" aria-label="후기 장소 지도">
         <div class="hero-map" id="banner-map" inert></div>

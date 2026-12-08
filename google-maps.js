@@ -52,7 +52,7 @@ function googlePlaceDetails(id, fields) {
   return details;
 }
 
-async function googleRestaurantSearch(query) {
+async function googleRestaurantSearch(query, { includePreview = false } = {}) {
   const maps = await loadGoogleMaps();
   const { PlaceSearchElement, PlaceTextSearchRequestElement } = await maps.importLibrary("places");
   const search = new PlaceSearchElement({ selectable: true });
@@ -62,11 +62,9 @@ async function googleRestaurantSearch(query) {
   request.locationBias = { center: { lat: 37.5224, lng: 126.8947 }, radius: 6000 };
   const template = document.createElement("template");
   template.slot = "details-item";
-  template.content.append(
-    document.createElement("gmp-place-name"),
-    document.createElement("gmp-place-type"),
-    document.createElement("gmp-place-address"),
-  );
+  const fields = ["name", "type", "address"];
+  if (includePreview) fields.push("media", "rating");
+  template.content.append(...fields.map((field) => document.createElement("gmp-place-" + field)));
   search.append(request, template, document.createElement("gmp-place-attribution"));
   return search;
 }

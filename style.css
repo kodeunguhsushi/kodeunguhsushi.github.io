@@ -127,10 +127,8 @@ dialog input, dialog textarea { margin-top: 4px; }
 .map-search-panel .place-search-status { margin: 2px 4px 8px; font-weight: 650; }
 .map-search-panel .place-search-status:empty { display: none; }
 .map-place-results { max-height: 17rem; overflow: auto; border-radius: 12px; }
-.map-place-back { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 3px 8px; border: 0; border-radius: 7px; background: transparent; color: var(--accent-hover); font-size: .875rem; font-weight: 800; }
-.map-place-back:hover { background: var(--accent-light); }
 .google-place-selection { margin: 6px 0; }
-.map-place-results gmp-place-search, #map-place-card gmp-place-details-compact {
+.map-place-results gmp-place-search {
   color-scheme: light;
   --gmp-mat-font-family: system-ui, "Malgun Gothic", sans-serif;
   --gmp-mat-color-surface: var(--panel);
@@ -141,9 +139,6 @@ dialog input, dialog textarea { margin-top: 4px; }
   --gmp-mat-color-on-secondary-container: var(--accent-hover);
   --gmp-mat-color-outline-decorative: var(--rule);
 }
-#map-place-card { margin: 3px 0 0; }
-#map-place-card gmp-place-details-compact { border-radius: 12px; }
-#map-place-card gmp-place-details-compact[orientation="vertical"] { max-width: 300px; margin-inline: auto; }
 .site-footer { padding-bottom: 22px; color: var(--muted); font-size: .875rem; }
 .site-footer a, .site-info a { color: var(--accent-hover); }
 .site-info { max-width: 42rem; padding-block: 30px; }
@@ -157,7 +152,6 @@ dialog input, dialog textarea { margin-top: 4px; }
   .hero-copy, .hero:has(.map-search-panel:not([hidden])) .hero-copy { grid-row: 1; padding-block: 26px; }
   .hero-map-panel { grid-column: 1; grid-row: 2; min-height: clamp(245px, 47vw, 320px); }
   .map-search-panel { grid-row: 3; }
-  .map-place-back { min-height: 44px; }
 }
 @media (max-width: 660px) {
   .frame { width: calc(100% - 28px); }
