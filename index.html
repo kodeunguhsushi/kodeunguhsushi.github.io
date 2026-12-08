@@ -29,15 +29,22 @@
   <main class="frame">
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-copy">
-        <p class="eyebrow">음식점 리뷰</p>
         <h1 id="hero-title">고등어봉초밥</h1>
-        <p>다녀온 음식점의 사진과 후기를 올리고<br class="wide-break"> 다른 참가자들의 후기도 살펴보세요.</p>
+        <p class="hero-intro">맛집을 찾고, 다녀온 곳의 후기를 나눠요.</p>
         <form class="map-search" id="map-place-form" role="search" aria-label="지도에서 맛집 검색">
           <label class="sr-only" for="map-place-query">음식점 이름 또는 지역</label>
           <input id="map-place-query" name="query" type="search" maxlength="80" placeholder="예: 동꾼, 문래 맛집" required>
           <button type="submit" class="primary">맛집 검색</button>
         </form>
       </div>
+      <section class="map-search-panel" id="map-search-panel" aria-label="지도 맛집 검색 결과" hidden>
+        <p id="map-place-status" class="place-search-status" role="status"></p>
+        <div id="map-place-results" class="map-place-results" tabindex="-1" hidden></div>
+        <div id="map-place-details" hidden>
+          <button type="button" class="map-place-back" id="map-place-back"><span aria-hidden="true">←</span> 검색 결과</button>
+          <div id="map-place-card" class="google-place-selection"></div>
+        </div>
+      </section>
       <div class="hero-map-panel" role="region" aria-label="후기 장소 지도">
         <div class="hero-map" id="banner-map" inert></div>
         <a class="map-fallback" id="banner-map-fallback" href="https://www.google.com/maps/search/?api=1&amp;query=문래역" target="_blank" rel="noopener">구글맵에서 문래·영등포 보기</a>
@@ -46,13 +53,6 @@
           <button type="button" id="pick-location" hidden>지도에서 위치 선택</button>
           <p id="location-status" role="status"></p>
         </div>
-      </div>
-    </section>
-    <section class="map-search-panel" id="map-search-panel" aria-label="지도 맛집 검색 결과" hidden>
-      <p id="map-place-status" class="place-search-status" role="status"></p>
-      <div class="map-search-layout">
-        <div id="map-place-results" class="place-results"></div>
-        <div id="map-place-details" class="google-place-selection" hidden></div>
       </div>
     </section>
     <p class="sample-note">체험용 예시입니다. 작성한 내용과 사진은 이 브라우저에만 저장됩니다.</p>

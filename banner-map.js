@@ -107,8 +107,26 @@ function addMapRestaurantSearch(showPlace) {
   const panel = document.querySelector("#map-search-panel");
   const results = document.querySelector("#map-place-results");
   const details = document.querySelector("#map-place-details");
+  const card = document.querySelector("#map-place-card");
+  const back = document.querySelector("#map-place-back");
   const status = document.querySelector("#map-place-status");
+  const announcement = document.querySelector("#announcement");
   let searchVersion = 0;
+  let resultsMessage = "";
+
+  new ResizeObserver(([entry]) => {
+    const widget = card.querySelector("gmp-place-details-compact");
+    if (widget && entry.contentRect.width) {
+      widget.orientation = entry.contentRect.width >= 350 ? "horizontal" : "vertical";
+    }
+  }).observe(card);
+
+  back.addEventListener("click", () => {
+    details.hidden = true;
+    results.hidden = false;
+    status.textContent = resultsMessage;
+    results.focus();
+  });
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -117,35 +135,53 @@ function addMapRestaurantSearch(showPlace) {
     const version = ++searchVersion;
     panel.hidden = false;
     details.hidden = true;
-    details.replaceChildren();
+    card.replaceChildren();
+    results.hidden = true;
     results.replaceChildren();
-    status.textContent = "구글맵에서 맛집을 검색하고 있어요.";
+    status.textContent = "맛집을 검색하고 있어요.";
+    showPlace(null);
     const unavailable = "구글맵 검색을 불러오지 못했어요. 잠시 후 다시 검색해 주세요.";
     try {
       const search = await googleRestaurantSearch(query);
       if (version !== searchVersion) return;
       search.addEventListener("gmp-load", () => {
         if (version !== searchVersion) return;
-        status.textContent = search.places?.length
-          ? "매장을 선택하면 지도에서 위치를 볼 수 있어요."
+        const count = search.places?.length || 0;
+        resultsMessage = count
+          ? `검색 결과 ${count}곳`
           : "검색 결과가 없어요. 지역이나 상호명을 바꿔 검색해 보세요.";
+        status.textContent = resultsMessage;
+        results.hidden = !count;
+        if (count && form.contains(document.activeElement)) results.focus();
       });
       search.addEventListener("gmp-error", () => {
-        if (version === searchVersion) status.textContent = unavailable;
+        if (version !== searchVersion) return;
+        results.hidden = true;
+        status.textContent = unavailable;
       });
       search.addEventListener("gmp-select", ({ place }) => {
         if (version !== searchVersion || !place?.id) return;
         const marked = place.location && showPlace(place.location);
-        const link = document.createElement("a");
-        link.className = "place-detail-link";
-        link.href = googlePlaceUrl(place.id, query);
-        link.target = "_blank";
-        link.rel = "noopener";
-        link.textContent = "구글맵에서 자세히 보기";
-        details.replaceChildren(googlePlaceDetails(place.id, ["name", "address", "media", "rating", "attribution"]), link);
+        const widget = googlePlaceDetails(place.id, ["name", "address", "media", "rating", "attribution"]);
+        widget.addEventListener("gmp-error", () => {
+          if (!card.contains(widget)) return;
+          const link = document.createElement("a");
+          link.className = "place-detail-link";
+          link.href = googlePlaceUrl(place.id, query);
+          link.target = "_blank";
+          link.rel = "noopener";
+          link.textContent = "구글맵에서 매장 정보 보기";
+          card.replaceChildren(link);
+        }, { once: true });
+        results.hidden = true;
+        status.textContent = "";
         details.hidden = false;
-        status.textContent = marked ? "지도에 위치를 표시했어요." : "선택한 매장의 상세 정보예요.";
+        widget.orientation = card.clientWidth >= 350 ? "horizontal" : "vertical";
+        card.replaceChildren(widget);
+        announcement.textContent = marked ? "지도에 위치를 표시했어요." : "선택한 매장의 상세 정보예요.";
+        back.focus();
       });
+      results.hidden = false;
       results.append(search);
     } catch {
       if (version === searchVersion) status.textContent = unavailable;
@@ -340,6 +376,10 @@ async function startGoogleMap(maps) {
   marker.append(createLocationDot());
   const searchMarker = new AdvancedMarkerElement({ zIndex: 4, title: "검색한 매장" });
   showMapSearchMarker = (position) => {
+    if (!position) {
+      searchMarker.map = null;
+      return false;
+    }
     searchMarker.position = position;
     searchMarker.map = map;
     map.setZoom(Math.max(map.getZoom(), 15));
