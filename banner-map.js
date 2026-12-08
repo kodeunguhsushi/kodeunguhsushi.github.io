@@ -358,7 +358,7 @@ async function startGoogleMap(maps) {
   const marker = new AdvancedMarkerElement({ zIndex: 2 });
   marker.append(createLocationDot());
   const searchMarker = new AdvancedMarkerElement({ zIndex: 4, title: "검색한 매장" });
-  searchMarker.append(new PinElement({ background: "#20291e", borderColor: "#fffef9", glyphColor: "#d7f762" }));
+  searchMarker.append(new PinElement({ background: "#2563df", borderColor: "#fff", glyphColor: "#fff" }));
   const announcement = document.querySelector("#announcement");
   updateSearchMarker = () => {
     if (!searchPosition) {
