@@ -9,11 +9,11 @@
   <title>고등어봉초밥</title>
   <link rel="icon" type="image/png" href="./mackerel-sushi.png">
   <link rel="stylesheet" href="./maplibre-gl.css">
-  <link rel="stylesheet" href="./style.css?v=review-search-photos">
+  <link rel="stylesheet" href="./style.css?v=review-body">
   <script src="./kakao-maps.js" data-kakao-maps-key="9cca2c91d44d347af6a253d596c06b08" defer></script>
   <script src="./google-maps.js?v=map-search" data-google-maps-key="AIzaSyAsbT01iz8ZkPuL5cWgd87Yfi_LML6bKAY" data-google-map-id="b03e394f5cefa157fd13182b" defer></script>
   <script src="./profile-data.js" defer></script>
-  <script src="./app.js?v=review-search-photos" defer></script>
+  <script src="./app.js?v=review-body" defer></script>
   <script src="./maplibre-gl.js" defer></script>
   <script src="./banner-map.js?v=location-controls" defer></script>
 </head>
@@ -132,8 +132,6 @@
       <a class="place-detail-link" id="review-restaurant-details" target="_blank" rel="noopener" hidden>구글맵에서 사진 보기</a>
       <div class="google-place-selection" id="review-selected-place" hidden></div>
       <div class="place-results" id="review-restaurant-results" role="region" aria-label="구글맵 상점 검색 결과" hidden></div>
-      <label for="review-title">제목</label>
-      <input id="review-title" name="title" maxlength="70" placeholder="한 줄로 후기를 소개해 주세요." required>
       <label for="review-body">후기</label>
       <textarea id="review-body" name="body" rows="4" maxlength="1200" placeholder="먹어 본 메뉴와 다시 가고 싶은 이유를 남겨 보세요." required></textarea>
       <label for="review-images">사진 <span class="muted">선택 · 최대 3장</span></label>
@@ -152,8 +150,7 @@
   <template id="review-template">
     <article class="review">
       <div class="byline"><span class="avatar mini" aria-hidden="true"></span><strong class="author"></strong><span class="date muted"></span></div>
-      <p class="restaurant small-label" hidden></p>
-      <h3></h3>
+      <h3 class="restaurant" hidden></h3>
       <p class="review-body"></p>
       <div class="photos" hidden></div>
       <section class="comments" aria-label="운영진 댓글">

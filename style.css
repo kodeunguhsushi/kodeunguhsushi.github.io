@@ -91,10 +91,8 @@ h2 { font-size: clamp(1.4rem, 4vw, 1.75rem); line-height: 1.25; letter-spacing: 
 .byline { gap: 8px; }
 .author { overflow-wrap: anywhere; }
 .date { margin-left: auto; white-space: nowrap; }
-.review h3 { margin-top: 12px; font-size: 1.22rem; line-height: 1.35; overflow-wrap: anywhere; }
-.restaurant { margin-top: 12px; overflow-wrap: anywhere; }
+.review .restaurant { margin-top: 12px; font-size: 1.22rem; line-height: 1.35; overflow-wrap: anywhere; }
 .restaurant a { color: inherit; text-underline-offset: .18em; }
-.restaurant:not([hidden]) + h3 { margin-top: 3px; }
 .review-body { margin-top: 7px; }
 .review-body, .reply-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .photos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-top: 14px; }

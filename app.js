@@ -206,8 +206,7 @@ function renderReview(review) {
     updateReviewPlaceLink(placeLink, restaurantName);
     restaurant.replaceChildren(placeLink);
   }
-  card.querySelector("h3").textContent = review.title;
-  card.querySelector(".review-body").textContent = review.body;
+  card.querySelector(".review-body").textContent = [review.title, review.body].filter(Boolean).join("\n\n");
 
   const gallery = card.querySelector(".photos");
   review.photos.forEach((src, index) => {
@@ -435,12 +434,11 @@ reviewForm.addEventListener("submit", async (event) => {
   const error = byId("review-error");
   const restaurant = restaurantInput.value.trim();
   const selected = selectedReviewPlace;
-  const title = byId("review-title").value.trim();
   const body = byId("review-body").value.trim();
   const files = [...photoInput.files];
   error.textContent = "";
-  if (!restaurant || !title || !body) {
-    error.textContent = "음식점 이름, 제목, 후기를 입력해 주세요.";
+  if (!restaurant || !body) {
+    error.textContent = "음식점 이름과 후기를 입력해 주세요.";
     return;
   }
   if (files.length > 3 || files.some((file) => !isSupportedPhoto(file))) {
@@ -463,7 +461,7 @@ reviewForm.addEventListener("submit", async (event) => {
     closeButton.disabled = false;
   }
   if (!photos) return;
-  const review = { id: crypto.randomUUID(), author, date: new Date().toISOString(), title, body, photos };
+  const review = { id: crypto.randomUUID(), author, date: new Date().toISOString(), body, photos };
   if (selected) {
     review.placeId = selected.place.id;
     review.placeQuery = selected.query;
