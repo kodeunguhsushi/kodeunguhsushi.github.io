@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="./maplibre-gl.css">
   <link rel="stylesheet" href="./style.css">
   <script src="./kakao-maps.js" data-kakao-maps-key="9cca2c91d44d347af6a253d596c06b08" defer></script>
+  <script src="./google-maps.js" data-google-maps-key="AIzaSyAsbT01iz8ZkPuL5cWgd87Yfi_LML6bKAY" data-google-map-id="b03e394f5cefa157fd13182b" defer></script>
   <script src="./app.js" defer></script>
   <script src="./maplibre-gl.js" defer></script>
   <script src="./banner-map.js" defer></script>
@@ -31,15 +32,27 @@
         <p class="eyebrow">음식점 리뷰</p>
         <h1 id="hero-title">고등어봉초밥</h1>
         <p>다녀온 음식점의 사진과 후기를 올리고<br class="wide-break"> 다른 참가자들의 후기도 살펴보세요.</p>
+        <form class="map-search" id="map-place-form" role="search" aria-label="지도에서 맛집 검색">
+          <label class="sr-only" for="map-place-query">음식점 이름 또는 지역</label>
+          <input id="map-place-query" name="query" type="search" maxlength="80" placeholder="예: 동꾼, 문래 맛집" required>
+          <button type="submit" class="primary">맛집 검색</button>
+        </form>
       </div>
       <div class="hero-map-panel" role="region" aria-label="후기 장소 지도">
         <div class="hero-map" id="banner-map" inert></div>
-        <a class="map-fallback" id="banner-map-fallback" href="https://map.kakao.com/link/map/문래·영등포,37.5224,126.8947" target="_blank" rel="noopener">카카오맵에서 문래·영등포 보기</a>
+        <a class="map-fallback" id="banner-map-fallback" href="https://www.google.com/maps/search/?api=1&amp;query=문래역" target="_blank" rel="noopener">구글맵에서 문래·영등포 보기</a>
         <div class="map-location" id="map-location" hidden>
           <button type="button" id="locate-me" aria-label="내 위치 활성화" title="내 위치 활성화"><span class="locate-icon" aria-hidden="true"></span></button>
           <button type="button" id="pick-location" hidden>지도에서 위치 선택</button>
           <p id="location-status" role="status"></p>
         </div>
+      </div>
+    </section>
+    <section class="map-search-panel" id="map-search-panel" aria-label="지도 맛집 검색 결과" hidden>
+      <p id="map-place-status" class="place-search-status" role="status"></p>
+      <div class="map-search-layout">
+        <div id="map-place-results" class="place-results"></div>
+        <div id="map-place-details" class="google-place-selection" hidden></div>
       </div>
     </section>
     <p class="sample-note">체험용 예시입니다. 작성한 내용과 사진은 이 브라우저에만 저장됩니다.</p>
@@ -69,6 +82,7 @@
       </section>
     </div>
     <p id="announcement" class="sr-only" role="status"></p>
+    <footer class="frame site-footer"><a href="./info.html">이용 및 개인정보 안내</a></footer>
   </main>
   <dialog id="account-dialog" aria-labelledby="account-title">
     <div class="dialog-head">
@@ -106,12 +120,13 @@
       </div>
       <label for="review-restaurant">음식점 이름</label>
       <div class="restaurant-search">
-        <input id="review-restaurant" name="restaurant" maxlength="60" placeholder="카카오맵에서 상호명 검색" autocomplete="off" aria-describedby="review-restaurant-status" required>
+        <input id="review-restaurant" name="restaurant" maxlength="60" placeholder="구글맵에서 상호명 검색" autocomplete="off" aria-describedby="review-restaurant-status" required>
         <button type="button" class="secondary" id="review-restaurant-search">검색</button>
       </div>
       <p class="place-search-status" id="review-restaurant-status" role="status"></p>
-      <a class="place-detail-link" id="review-restaurant-details" target="_blank" rel="noopener" hidden>카카오맵에서 평점·사진 보기</a>
-      <ul class="place-results" id="review-restaurant-results" aria-label="카카오맵 상점 검색 결과" hidden></ul>
+      <a class="place-detail-link" id="review-restaurant-details" target="_blank" rel="noopener" hidden>구글맵에서 사진 보기</a>
+      <div class="google-place-selection" id="review-selected-place" hidden></div>
+      <div class="place-results" id="review-restaurant-results" role="region" aria-label="구글맵 상점 검색 결과" hidden></div>
       <label for="review-title">제목</label>
       <input id="review-title" name="title" maxlength="70" placeholder="한 줄로 후기를 소개해 주세요." required>
       <label for="review-body">후기</label>

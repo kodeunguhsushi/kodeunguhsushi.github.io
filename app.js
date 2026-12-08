@@ -63,6 +63,7 @@ const restaurantInput = byId("review-restaurant");
 const restaurantSearchButton = byId("review-restaurant-search");
 const restaurantSearchStatus = byId("review-restaurant-status");
 const restaurantDetailLink = byId("review-restaurant-details");
+const restaurantSelection = byId("review-selected-place");
 const restaurantResults = byId("review-restaurant-results");
 const profileDialog = byId("profile-dialog");
 const profileForm = byId("profile-form");
@@ -85,9 +86,9 @@ function kakaoPlaceUrl(placeId) {
   return /^\d+$/.test(placeId) ? "https://place.map.kakao.com/" + placeId : "";
 }
 
-function getReviewMapPlaces() {
+function getReviewMapPlaces(provider = "kakao") {
   return saved.posts
-    .filter((review) => kakaoPlaceUrl(review.placeId) && review.placeQuery)
+    .filter((review) => (review.placeProvider || "kakao") === provider && review.placeId && review.placeQuery)
     .map((review) => ({ id: String(review.placeId), query: review.placeQuery }));
 }
 
@@ -101,7 +102,8 @@ function showReviewPlaceName(place) {
 
 function updateReviewPlaceLink(link, name) {
   link.textContent = name;
-  link.setAttribute("aria-label", name + " 카카오맵에서 보기");
+  const mapName = link.dataset.reviewPlaceProvider === "google" ? "구글맵" : "카카오맵";
+  link.setAttribute("aria-label", name + " " + mapName + "에서 보기");
 }
 
 function clearRestaurantResults() {
@@ -112,6 +114,8 @@ function clearRestaurantResults() {
   restaurantSearchStatus.textContent = "";
   restaurantDetailLink.hidden = true;
   restaurantDetailLink.removeAttribute("href");
+  restaurantSelection.hidden = true;
+  restaurantSelection.replaceChildren();
 }
 
 async function searchRestaurants() {
@@ -122,64 +126,36 @@ async function searchRestaurants() {
     return;
   }
   const version = restaurantSearchVersion;
-  const unavailable = "카카오맵 검색을 불러오지 못했어요. 다시 검색하거나 음식점 이름을 직접 입력해 주세요.";
-  restaurantSearchStatus.textContent = "카카오맵에서 검색하고 있어요.";
+  const unavailable = "구글맵 검색을 불러오지 못했어요. 다시 검색하거나 음식점 이름을 직접 입력해 주세요.";
+  restaurantSearchStatus.textContent = "구글맵에서 검색하고 있어요.";
   try {
-    const { services } = await loadKakaoMaps();
+    const search = await googleRestaurantSearch(query);
     if (version !== restaurantSearchVersion) return;
-    new services.Places().keywordSearch(query, (matches, status) => {
+    search.addEventListener("gmp-load", () => {
       if (version !== restaurantSearchVersion) return;
-      if (status !== services.Status.OK || !matches?.length) {
-        restaurantSearchStatus.textContent = status === services.Status.ERROR
-          ? unavailable
-          : "검색 결과가 없어요. 음식점 이름을 직접 입력해 후기를 남길 수 있어요.";
-        return;
-      }
-
-      for (const place of matches) {
-        const item = document.createElement("li");
-        const option = document.createElement("button");
-        const name = document.createElement("strong");
-        const category = document.createElement("small");
-        const address = document.createElement("small");
-        const detailUrl = kakaoPlaceUrl(place.id);
-        name.textContent = place.place_name;
-        category.textContent = place.category_name?.split(">").pop().trim() || "";
-        address.textContent = place.road_address_name || place.address_name;
-        option.type = "button";
-        option.className = "place-option";
-        option.append(name);
-        if (category.textContent) option.append(category);
-        if (address.textContent) option.append(address);
-        option.addEventListener("click", () => {
-          restaurantInput.value = place.place_name;
-          selectedReviewPlace = { query, place };
-          clearRestaurantResults();
-          restaurantSearchStatus.textContent = address.textContent
-            ? "선택한 매장 · " + address.textContent
-            : "매장을 선택했어요.";
-          if (detailUrl) {
-            restaurantDetailLink.href = detailUrl;
-            restaurantDetailLink.hidden = false;
-          }
-          restaurantInput.focus();
-        });
-        item.append(option);
-        if (detailUrl) {
-          const details = document.createElement("a");
-          details.className = "place-result-link";
-          details.href = detailUrl;
-          details.target = "_blank";
-          details.rel = "noopener";
-          details.textContent = "사진·평점 보기";
-          details.setAttribute("aria-label", place.place_name + " 카카오맵 사진과 평점 보기");
-          item.append(details);
-        }
-        restaurantResults.append(item);
-      }
-      restaurantResults.hidden = false;
-      restaurantSearchStatus.textContent = "카카오맵 검색 결과에서 매장을 선택해 주세요.";
-    }, { size: 6 });
+      restaurantSearchStatus.textContent = search.places?.length
+        ? "구글맵 검색 결과에서 매장을 선택해 주세요."
+        : "검색 결과가 없어요. 음식점 이름을 직접 입력해 후기를 남길 수 있어요.";
+    });
+    search.addEventListener("gmp-error", () => {
+      if (version === restaurantSearchVersion) restaurantSearchStatus.textContent = unavailable;
+    });
+    search.addEventListener("gmp-select", ({ place }) => {
+      if (version !== restaurantSearchVersion || !place?.id) return;
+      selectedReviewPlace = {
+        query,
+        place: { id: place.id, location: place.location, place_name: query, provider: "google" },
+      };
+      clearRestaurantResults();
+      restaurantSearchStatus.textContent = "매장을 선택했어요.";
+      restaurantDetailLink.href = googlePlaceUrl(place.id, query);
+      restaurantDetailLink.hidden = false;
+      restaurantSelection.append(googlePlaceDetails(place.id, ["name", "address", "media", "rating", "attribution"]));
+      restaurantSelection.hidden = false;
+      restaurantInput.focus();
+    });
+    restaurantResults.append(search);
+    restaurantResults.hidden = false;
   } catch {
     if (version === restaurantSearchVersion) restaurantSearchStatus.textContent = unavailable;
   }
@@ -230,13 +206,16 @@ function renderReview(review) {
   const restaurantName = reviewPlaceNames.get(String(review.placeId)) || review.restaurant || review.placeQuery || "";
   restaurant.textContent = restaurantName;
   restaurant.hidden = !restaurantName;
-  const detailUrl = kakaoPlaceUrl(review.placeId);
+  const detailUrl = review.placeProvider === "google"
+    ? googlePlaceUrl(review.placeId, restaurantName)
+    : kakaoPlaceUrl(review.placeId);
   if (restaurantName && detailUrl) {
     const placeLink = document.createElement("a");
     placeLink.href = detailUrl;
     placeLink.target = "_blank";
     placeLink.rel = "noopener";
     placeLink.dataset.reviewPlaceId = review.placeId;
+    placeLink.dataset.reviewPlaceProvider = review.placeProvider || "kakao";
     updateReviewPlaceLink(placeLink, restaurantName);
     restaurant.replaceChildren(placeLink);
   }
@@ -511,6 +490,7 @@ reviewForm.addEventListener("submit", async (event) => {
   if (selected) {
     review.placeId = selected.place.id;
     review.placeQuery = selected.query;
+    review.placeProvider = selected.place.provider;
   } else {
     review.restaurant = restaurant;
   }

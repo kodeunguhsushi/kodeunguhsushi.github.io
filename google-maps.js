@@ -1,0 +1,72 @@
+const googleMapsScript = document.currentScript;
+const googleMapId = googleMapsScript.dataset.googleMapId;
+let googleMapsRequest;
+
+function loadGoogleMaps() {
+  if (googleMapsRequest) return googleMapsRequest;
+
+  googleMapsRequest = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    const timeout = setTimeout(fail, 8000);
+
+    function fail() {
+      clearTimeout(timeout);
+      script.remove();
+      reject(new Error("구글맵을 불러오지 못했습니다."));
+    }
+
+    window.onGodeungeoMapsReady = () => {
+      clearTimeout(timeout);
+      resolve(window.google.maps);
+    };
+    window.gm_authFailure = fail;
+    const url = new URL("https://maps.googleapis.com/maps/api/js");
+    url.search = new URLSearchParams({
+      key: googleMapsScript.dataset.googleMapsKey,
+      loading: "async",
+      callback: "onGodeungeoMapsReady",
+      v: "weekly",
+      language: "ko",
+      region: "KR",
+    });
+    script.src = url.href;
+    script.async = true;
+    script.onerror = fail;
+    document.head.append(script);
+  });
+
+  return googleMapsRequest;
+}
+
+function googlePlaceUrl(id, name) {
+  if (!id || !/^[\w-]+$/.test(id)) return "";
+  const params = new URLSearchParams({ api: "1", query: name, query_place_id: id });
+  return "https://www.google.com/maps/search/?" + params;
+}
+
+function googlePlaceDetails(id, fields) {
+  const details = document.createElement("gmp-place-details-compact");
+  const request = document.createElement("gmp-place-details-place-request");
+  request.place = id;
+  details.append(request, ...fields.map((field) => document.createElement("gmp-place-" + field)));
+  return details;
+}
+
+async function googleRestaurantSearch(query) {
+  const maps = await loadGoogleMaps();
+  const { PlaceSearchElement, PlaceTextSearchRequestElement } = await maps.importLibrary("places");
+  const search = new PlaceSearchElement({ selectable: true });
+  const request = new PlaceTextSearchRequestElement();
+  request.textQuery = query;
+  request.maxResultCount = 6;
+  request.locationBias = { center: { lat: 37.5224, lng: 126.8947 }, radius: 6000 };
+  const template = document.createElement("template");
+  template.slot = "details-item";
+  template.content.append(
+    document.createElement("gmp-place-name"),
+    document.createElement("gmp-place-type"),
+    document.createElement("gmp-place-address"),
+  );
+  search.append(request, template, document.createElement("gmp-place-attribution"));
+  return search;
+}

@@ -2,6 +2,7 @@ const bannerMapContainer = document.querySelector("#banner-map");
 const bannerMapFallback = document.querySelector("#banner-map-fallback");
 const bannerCenter = { lat: 37.5224, lng: 126.8947 };
 const exampleReviewPlace = { id: "151530971", query: "동꾼" };
+let showMapSearchMarker = () => false;
 
 function createLocationDot() {
   const dot = document.createElement("div");
@@ -100,6 +101,58 @@ function revealMap(provider) {
   bannerMapFallback.hidden = true;
 }
 
+function addMapRestaurantSearch(showPlace) {
+  const form = document.querySelector("#map-place-form");
+  const queryInput = document.querySelector("#map-place-query");
+  const panel = document.querySelector("#map-search-panel");
+  const results = document.querySelector("#map-place-results");
+  const details = document.querySelector("#map-place-details");
+  const status = document.querySelector("#map-place-status");
+  let searchVersion = 0;
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const query = queryInput.value.trim();
+    if (!query) return;
+    const version = ++searchVersion;
+    panel.hidden = false;
+    details.hidden = true;
+    details.replaceChildren();
+    results.replaceChildren();
+    status.textContent = "구글맵에서 맛집을 검색하고 있어요.";
+    const unavailable = "구글맵 검색을 불러오지 못했어요. 잠시 후 다시 검색해 주세요.";
+    try {
+      const search = await googleRestaurantSearch(query);
+      if (version !== searchVersion) return;
+      search.addEventListener("gmp-load", () => {
+        if (version !== searchVersion) return;
+        status.textContent = search.places?.length
+          ? "매장을 선택하면 지도에서 위치를 볼 수 있어요."
+          : "검색 결과가 없어요. 지역이나 상호명을 바꿔 검색해 보세요.";
+      });
+      search.addEventListener("gmp-error", () => {
+        if (version === searchVersion) status.textContent = unavailable;
+      });
+      search.addEventListener("gmp-select", ({ place }) => {
+        if (version !== searchVersion || !place?.id) return;
+        const marked = place.location && showPlace(place.location);
+        const link = document.createElement("a");
+        link.className = "place-detail-link";
+        link.href = googlePlaceUrl(place.id, query);
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.textContent = "구글맵에서 자세히 보기";
+        details.replaceChildren(googlePlaceDetails(place.id, ["name", "address", "media", "rating", "attribution"]), link);
+        details.hidden = false;
+        status.textContent = marked ? "지도에 위치를 표시했어요." : "선택한 매장의 상세 정보예요.";
+      });
+      results.append(search);
+    } catch {
+      if (version === searchVersion) status.textContent = unavailable;
+    }
+  });
+}
+
 function findReviewPlace(places, statusCodes, { id, query }) {
   return new Promise((resolve) => {
     let active = true;
@@ -156,6 +209,7 @@ function addReviewPins(maps, map) {
   }
 
   document.addEventListener("review-place-posted", ({ detail }) => {
+    if (detail.provider === "google") return;
     const position = pinPlace(detail);
     if (!position) return;
     centeredOnNewReview = true;
@@ -179,6 +233,134 @@ function addReviewPins(maps, map) {
     for (const position of positions.values()) bounds.extend(position);
     map.setBounds(bounds);
   });
+}
+
+function googleStoredLocation(id) {
+  return new Promise((resolve) => {
+    const details = googlePlaceDetails(id, ["name", "attribution"]);
+    details.hidden = true;
+    const timeout = setTimeout(() => finish(null), 6500);
+    function finish(location) {
+      clearTimeout(timeout);
+      details.remove();
+      resolve(location);
+    }
+    details.addEventListener("gmp-load", () => finish(details.place?.location), { once: true });
+    details.addEventListener("gmp-error", () => finish(null), { once: true });
+    bannerMapContainer.parentElement.append(details);
+  });
+}
+
+async function googleReviewPins(maps, map, AdvancedMarkerElement) {
+  const markers = new Map();
+  let centeredOnNewReview = false;
+
+  function addPin({ id, name, position, provider }) {
+    const markerId = provider + ":" + id;
+    if (!position || markers.has(markerId)) return;
+    const link = document.createElement("a");
+    link.className = "review-map-pin";
+    link.href = provider === "google" ? googlePlaceUrl(id, name) : kakaoPlaceUrl(id);
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.textContent = name;
+    link.setAttribute("aria-label", name + " 지도 핀");
+    const marker = new AdvancedMarkerElement({ map, position, zIndex: 3 });
+    marker.append(link);
+    markers.set(markerId, marker);
+  }
+
+  document.addEventListener("review-place-posted", ({ detail: place }) => {
+    if (place.provider !== "google" || !place.location) return;
+    addPin({ id: place.id, name: place.place_name, position: place.location, provider: "google" });
+    centeredOnNewReview = true;
+    map.setZoom(Math.max(map.getZoom(), 15));
+    map.setCenter(place.location);
+  });
+
+  const legacy = new Map(getReviewMapPlaces().map((place) => [place.id, place]));
+  legacy.set(exampleReviewPlace.id, exampleReviewPlace);
+  const legacyLoad = loadKakaoMaps().then(async ({ services }) => {
+    const service = new services.Places();
+    await Promise.all([...legacy.values()].map(async (place) => {
+      const result = await findReviewPlace(service, services.Status, place);
+      if (!result) return;
+      const lat = Number(result.y);
+      const lng = Number(result.x);
+      if (!result.y || !result.x || !Number.isFinite(lat) || !Number.isFinite(lng)) return;
+      addPin({ id: result.id, name: result.place_name, position: { lat, lng }, provider: "kakao" });
+      showReviewPlaceName(result);
+    }));
+  });
+  const googlePlaces = new Map(getReviewMapPlaces("google").map((place) => [place.id, place]));
+  const googleLoad = maps.importLibrary("places").then(() => Promise.all([...googlePlaces.values()].map(async ({ id, query }) => {
+    const position = await googleStoredLocation(id);
+    if (position) addPin({ id, name: query, position, provider: "google" });
+  })));
+  await Promise.allSettled([legacyLoad, googleLoad]);
+  if (centeredOnNewReview || !markers.size) return;
+  if (markers.size === 1) {
+    map.setCenter(markers.values().next().value.position);
+    return;
+  }
+  const { LatLngBounds } = await maps.importLibrary("core");
+  const bounds = new LatLngBounds();
+  for (const marker of markers.values()) bounds.extend(marker.position);
+  map.fitBounds(bounds, 48);
+}
+
+async function startGoogleMap(maps) {
+  const [{ Map: GoogleMap }, { AdvancedMarkerElement }, { ControlPosition }] = await Promise.all([
+    maps.importLibrary("maps"), maps.importLibrary("marker"), maps.importLibrary("core"),
+  ]);
+  const map = new GoogleMap(bannerMapContainer, {
+    center: bannerCenter,
+    zoom: 14,
+    mapId: googleMapId,
+    gestureHandling: "cooperative",
+    clickableIcons: false,
+    mapTypeControl: false,
+    streetViewControl: false,
+    fullscreenControl: false,
+    zoomControl: true,
+    zoomControlOptions: { position: ControlPosition.TOP_RIGHT },
+  });
+  await new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      listener.remove();
+      reject(new Error("구글맵 타일을 불러오지 못했습니다."));
+    }, 9000);
+    const listener = map.addListener("tilesloaded", () => {
+      listener.remove();
+      clearTimeout(timeout);
+      resolve();
+    });
+  });
+  const marker = new AdvancedMarkerElement({ zIndex: 2 });
+  marker.append(createLocationDot());
+  const searchMarker = new AdvancedMarkerElement({ zIndex: 4, title: "검색한 매장" });
+  showMapSearchMarker = (position) => {
+    searchMarker.position = position;
+    searchMarker.map = map;
+    map.setZoom(Math.max(map.getZoom(), 15));
+    map.setCenter(position);
+    return true;
+  };
+  addLocationButton({
+    showPosition(lat, lng) {
+      marker.position = { lat, lng };
+      marker.map = map;
+      map.setZoom(Math.max(map.getZoom(), 15));
+      map.setCenter(marker.position);
+    },
+    onMapClick(handler) {
+      map.addListener("click", ({ latLng }) => {
+        if (latLng) handler(latLng.lat(), latLng.lng());
+      });
+    },
+  });
+  revealMap("google");
+  googleReviewPins(maps, map, AdvancedMarkerElement).catch(() => {});
 }
 
 function startKakaoMap(maps) {
@@ -267,7 +449,11 @@ function startOpenFreeMap() {
   }
 }
 
-loadKakaoMaps().then(startKakaoMap).catch(() => {
+addMapRestaurantSearch((position) => showMapSearchMarker(position));
+loadGoogleMaps().then(startGoogleMap).catch(() => {
   bannerMapContainer.replaceChildren();
-  startOpenFreeMap();
+  loadKakaoMaps().then(startKakaoMap).catch(() => {
+    bannerMapContainer.replaceChildren();
+    startOpenFreeMap();
+  });
 });
