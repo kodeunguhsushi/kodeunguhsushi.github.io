@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#2f1d16">
+  <meta name="description" content="참가자 프로필로 음식점 사진 후기를 올리고 운영진 댓글을 확인하는 체험 페이지">
+  <title>고등어봉초밥</title>
+  <link rel="icon" type="image/png" href="./mackerel-sushi.png">
+  <link rel="stylesheet" href="./maplibre-gl.css">
+  <link rel="stylesheet" href="./style.css">
+  <script src="./kakao-maps.js" data-kakao-maps-key="9cca2c91d44d347af6a253d596c06b08" defer></script>
+  <script src="./app.js" defer></script>
+  <script src="./maplibre-gl.js" defer></script>
+  <script src="./banner-map.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div class="frame top-content">
+      <a class="brand" href="./" aria-label="고등어봉초밥 처음으로"><img src="./mackerel-sushi.png" alt="" width="38" height="38">고등어봉초밥</a>
+      <button class="secondary" type="button" id="account-trigger" aria-haspopup="dialog">
+        <span id="login-label">로그인</span>
+        <span class="avatar" id="account-avatar" aria-hidden="true" hidden></span>
+      </button>
+    </div>
+  </header>
+  <main class="frame">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow">음식점 리뷰</p>
+        <h1 id="hero-title">고등어봉초밥</h1>
+        <p>다녀온 음식점의 사진과 후기를 올리고<br class="wide-break"> 다른 참가자들의 후기도 살펴보세요.</p>
+      </div>
+      <div class="hero-map-panel" role="region" aria-label="후기 장소 지도">
+        <div class="hero-map" id="banner-map" inert></div>
+        <a class="map-fallback" id="banner-map-fallback" href="https://map.kakao.com/link/map/문래·영등포,37.5224,126.8947" target="_blank" rel="noopener">카카오맵에서 문래·영등포 보기</a>
+        <div class="map-location" id="map-location" hidden>
+          <button type="button" id="locate-me" aria-label="내 위치 활성화" title="내 위치 활성화"><span class="locate-icon" aria-hidden="true"></span></button>
+          <button type="button" id="pick-location" hidden>지도에서 위치 선택</button>
+          <p id="location-status" role="status"></p>
+        </div>
+      </div>
+    </section>
+    <p class="sample-note">체험용 예시입니다. 작성한 내용과 사진은 이 브라우저에만 저장됩니다.</p>
+    <div class="workspace guest" id="workspace">
+      <aside class="profile" id="profile-sidebar" aria-labelledby="profile-title" hidden>
+        <p class="small-label" id="profile-title">체험 프로필</p>
+        <div class="profile-identity">
+          <span class="avatar" id="profile-avatar" aria-hidden="true"></span>
+          <div><strong id="profile-name"></strong><p id="profile-role" class="muted"></p></div>
+        </div>
+        <button class="secondary" type="button" id="edit-profile">프로필 편집</button>
+      </aside>
+      <section class="reviews" aria-labelledby="reviews-title">
+        <div class="section-head">
+          <div>
+            <p class="small-label" id="review-count"></p>
+            <h2 id="reviews-title">전체 후기</h2>
+          </div>
+          <button class="primary" type="button" id="new-review" hidden>후기 작성</button>
+        </div>
+        <div class="review-view" id="review-view" role="group" aria-label="후기 모아 보기" hidden>
+          <button type="button" data-view="mine" aria-pressed="true">내 후기</button>
+          <button type="button" data-view="all" aria-pressed="false">전체 후기</button>
+        </div>
+        <p class="empty" id="empty" hidden>첫 후기를 남겨 보세요.</p>
+        <div id="review-list"></div>
+      </section>
+    </div>
+    <p id="announcement" class="sr-only" role="status"></p>
+  </main>
+  <dialog id="account-dialog" aria-labelledby="account-title">
+    <div class="dialog-head">
+      <h2 id="account-title">로그인</h2>
+      <button type="button" class="close" data-close="account-dialog" aria-label="계정 창 닫기">×</button>
+    </div>
+    <p class="muted">체험할 계정을 선택해 주세요.</p>
+    <div class="account-list">
+      <button type="button" class="account-option" data-account="bom"><span class="avatar mini" aria-hidden="true"></span><span class="account-name"></span></button>
+      <button type="button" class="account-option" data-account="sol"><span class="avatar mini" aria-hidden="true"></span><span class="account-name"></span></button>
+      <button type="button" class="account-option" data-account="crew"><span class="avatar mini" aria-hidden="true"></span><span class="account-name"></span></button>
+    </div>
+    <button type="button" class="secondary" id="sign-out" hidden>로그아웃</button>
+  </dialog>
+  <dialog id="profile-dialog" aria-labelledby="profile-edit-title">
+    <form id="profile-form">
+      <div class="dialog-head">
+        <h2 id="profile-edit-title">프로필 편집</h2>
+        <button type="button" class="close" data-close="profile-dialog" aria-label="프로필 편집 닫기">×</button>
+      </div>
+      <span class="avatar profile-preview" id="profile-preview" aria-hidden="true"></span>
+      <label for="profile-display-name">이름</label>
+      <input id="profile-display-name" name="name" maxlength="24" placeholder="후기에 표시할 이름" required>
+      <label for="profile-picture">프로필 사진 <span class="muted">선택</span></label>
+      <input type="file" id="profile-picture" accept="image/jpeg,image/png,image/webp">
+      <p class="error" id="profile-error" role="alert"></p>
+      <button class="primary" type="submit">프로필 저장</button>
+    </form>
+  </dialog>
+  <dialog id="review-dialog" aria-labelledby="writer-title">
+    <form id="review-form">
+      <div class="dialog-head">
+        <h2 id="writer-title">후기 작성</h2>
+        <button type="button" class="close" data-close="review-dialog" aria-label="후기 작성 닫기">×</button>
+      </div>
+      <label for="review-restaurant">음식점 이름</label>
+      <div class="restaurant-search">
+        <input id="review-restaurant" name="restaurant" maxlength="60" placeholder="카카오맵에서 상호명 검색" autocomplete="off" aria-describedby="review-restaurant-status" required>
+        <button type="button" class="secondary" id="review-restaurant-search">검색</button>
+      </div>
+      <p class="place-search-status" id="review-restaurant-status" role="status"></p>
+      <a class="place-detail-link" id="review-restaurant-details" target="_blank" rel="noopener" hidden>카카오맵에서 평점·사진 보기</a>
+      <ul class="place-results" id="review-restaurant-results" aria-label="카카오맵 상점 검색 결과" hidden></ul>
+      <label for="review-title">제목</label>
+      <input id="review-title" name="title" maxlength="70" placeholder="한 줄로 후기를 소개해 주세요." required>
+      <label for="review-body">후기</label>
+      <textarea id="review-body" name="body" rows="4" maxlength="1200" placeholder="먹어 본 메뉴와 다시 가고 싶은 이유를 남겨 보세요." required></textarea>
+      <label for="review-images">사진 <span class="muted">선택 · 최대 3장</span></label>
+      <input type="file" id="review-images" accept="image/jpeg,image/png,image/webp" multiple>
+      <p class="error" id="review-error" role="alert"></p>
+      <button class="primary" type="submit">후기 올리기</button>
+    </form>
+  </dialog>
+  <dialog id="photo-dialog" aria-labelledby="photo-title">
+    <div class="dialog-head">
+      <h2 id="photo-title">후기 사진</h2>
+      <button type="button" class="close" data-close="photo-dialog" aria-label="사진 닫기">×</button>
+    </div>
+    <img alt="선택한 후기 사진" id="large-photo">
+  </dialog>
+  <template id="review-template">
+    <article class="review">
+      <div class="byline"><span class="avatar mini" aria-hidden="true"></span><strong class="author"></strong><span class="date muted"></span></div>
+      <p class="restaurant small-label" hidden></p>
+      <h3></h3>
+      <p class="review-body"></p>
+      <div class="photos" hidden></div>
+      <section class="comments" aria-label="운영진 댓글">
+        <h4>운영진 댓글 <span class="comment-count"></span></h4>
+        <div class="replies"></div>
+        <form class="reply" hidden>
+          <label>운영진 답글<textarea rows="2" maxlength="500" placeholder="참가자에게 답글을 남겨 보세요." required></textarea></label>
+          <p class="error" role="alert"></p>
+          <button type="submit" class="secondary">댓글 등록</button>
+        </form>
+      </section>
+    </article>
+  </template>
+</body>
+</html>
