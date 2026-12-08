@@ -9,12 +9,12 @@
   <title>고등어봉초밥</title>
   <link rel="icon" type="image/png" href="./mackerel-sushi.png">
   <link rel="stylesheet" href="./maplibre-gl.css">
-  <link rel="stylesheet" href="./style.css?v=google-map-controls">
+  <link rel="stylesheet" href="./style.css?v=location-controls">
   <script src="./kakao-maps.js" data-kakao-maps-key="9cca2c91d44d347af6a253d596c06b08" defer></script>
   <script src="./google-maps.js?v=map-search" data-google-maps-key="AIzaSyAsbT01iz8ZkPuL5cWgd87Yfi_LML6bKAY" data-google-map-id="b03e394f5cefa157fd13182b" defer></script>
   <script src="./app.js" defer></script>
   <script src="./maplibre-gl.js" defer></script>
-  <script src="./banner-map.js?v=google-map-controls" defer></script>
+  <script src="./banner-map.js?v=location-controls" defer></script>
 </head>
 <body>
   <header class="top">
@@ -42,8 +42,15 @@
         <div id="map-place-results" class="map-place-results" tabindex="-1" hidden></div>
       </section>
       <div class="hero-map-panel" role="region" aria-label="후기 장소 지도">
-        <div class="hero-map" id="banner-map" inert></div>
-        <a class="map-fallback" id="banner-map-fallback" href="https://www.google.com/maps/search/?api=1&amp;query=문래역" target="_blank" rel="noopener">구글맵에서 문래·영등포 보기</a>
+        <div class="map-canvas">
+          <div class="hero-map" id="banner-map" inert></div>
+          <a class="map-fallback" id="banner-map-fallback" href="https://www.google.com/maps/search/?api=1&amp;query=문래역" target="_blank" rel="noopener">구글맵에서 문래·영등포 보기</a>
+          <button type="button" id="locate-me" aria-label="내 위치 활성화" title="내 위치 활성화" hidden><span class="locate-icon" aria-hidden="true"></span></button>
+        </div>
+        <div class="map-location-feedback">
+          <p id="location-status" role="status"></p>
+          <button type="button" id="pick-location" hidden>지도에서 직접 선택</button>
+        </div>
       </div>
     </section>
     <p class="sample-note">체험용 예시입니다. 작성한 내용과 사진은 이 브라우저에만 저장됩니다.</p>
