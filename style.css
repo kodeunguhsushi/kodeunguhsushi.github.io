@@ -162,3 +162,6 @@ dialog input, dialog textarea { margin-top: 4px; }
   .profile-identity { margin: 7px 0 10px; }
   .sample-note { padding-bottom: 14px; }
 }
+@media (max-width: 430px) {
+  .map-place-results { max-height: none; }
+}

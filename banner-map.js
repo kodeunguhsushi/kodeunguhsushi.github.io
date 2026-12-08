@@ -109,7 +109,16 @@ function addMapRestaurantSearch() {
   const results = document.querySelector("#map-place-results");
   const status = document.querySelector("#map-place-status");
   const announcement = document.querySelector("#announcement");
+  const narrow = window.matchMedia("(max-width: 430px)");
   let searchVersion = 0;
+
+  function orientResults(search) {
+    search.setAttribute("orientation", narrow.matches ? "horizontal" : "vertical");
+  }
+
+  narrow.addEventListener("change", () => {
+    if (results.firstElementChild) orientResults(results.firstElementChild);
+  });
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -127,6 +136,7 @@ function addMapRestaurantSearch() {
     try {
       const search = await googleRestaurantSearch(query, { includePreview: true });
       if (version !== searchVersion) return;
+      orientResults(search);
       search.addEventListener("gmp-load", () => {
         if (version !== searchVersion) return;
         const places = search.places || [];
