@@ -174,6 +174,11 @@ function displayProfile(id) {
   return { ...profile, initial };
 }
 
+function renderBirthday(element, birthday) {
+  element.hidden = !birthday;
+  element.textContent = birthday ? `생일 ${birthday.month}월 ${birthday.day}일` : "";
+}
+
 function saveChanges(update) {
   saved = updateSaved(update);
 }
@@ -274,12 +279,10 @@ function render() {
   if (signedIn) {
     const profile = displayProfile(activeAccount);
     avatar(headerAvatar, profile);
-    accountTrigger.setAttribute("aria-label", profile.name + " 계정 메뉴");
+    accountTrigger.setAttribute("aria-label", profile.name + " 프로필 열기");
     byId("profile-name").textContent = profile.name;
     byId("profile-role").textContent = staff ? "운영진 보기" : "참가자 보기";
-    const birthday = byId("profile-birthday");
-    birthday.hidden = !profile.birthday;
-    birthday.textContent = profile.birthday ? `생일 ${profile.birthday.month}월 ${profile.birthday.day}일` : "";
+    renderBirthday(byId("profile-birthday"), profile.birthday);
     avatar(byId("profile-avatar"), profile);
   } else {
     accountTrigger.setAttribute("aria-label", "로그인");
@@ -398,20 +401,31 @@ document.querySelectorAll("[data-close]").forEach((button) => {
 });
 function openAccountDialog() {
   saved = readSaved();
-  byId("account-title").textContent = activeAccount ? "계정 전환" : "로그인";
-  signOut.hidden = !activeAccount;
+  const signedIn = Boolean(activeAccount);
+  byId("account-title").textContent = signedIn ? "내 프로필" : "로그인";
+  byId("account-login-view").hidden = signedIn;
+  byId("account-profile-view").hidden = !signedIn;
+  if (signedIn) {
+    const profile = displayProfile(activeAccount);
+    avatar(byId("account-profile-avatar"), profile);
+    byId("account-profile-name").textContent = profile.name;
+    renderBirthday(byId("account-profile-birthday"), profile.birthday);
+  } else {
+    renderLoginOptions();
+  }
+  accountDialog.showModal();
+}
+
+function renderLoginOptions() {
   const accounts = [...Object.keys(saved.members || {}), ...Object.keys(people)];
   accountList.replaceChildren(...accounts.map((account) => {
     const option = accountOptionTemplate.content.firstElementChild.cloneNode(true);
-    option.dataset.account = account;
     const profile = displayProfile(account);
     avatar(option.querySelector(".avatar"), profile, "mini");
     option.querySelector(".account-name").textContent = profile.name;
-    option.setAttribute("aria-current", String(account === activeAccount));
     option.addEventListener("click", () => selectAccount(account));
     return option;
   }));
-  accountDialog.showModal();
 }
 
 function selectAccount(account) {

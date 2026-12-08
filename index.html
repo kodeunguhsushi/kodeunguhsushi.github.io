@@ -13,7 +13,7 @@
   <script src="./kakao-maps.js" data-kakao-maps-key="9cca2c91d44d347af6a253d596c06b08" defer></script>
   <script src="./google-maps.js?v=map-search" data-google-maps-key="AIzaSyAsbT01iz8ZkPuL5cWgd87Yfi_LML6bKAY" data-google-map-id="b03e394f5cefa157fd13182b" defer></script>
   <script src="./profile-data.js" defer></script>
-  <script src="./app.js?v=review-body" defer></script>
+  <script src="./app.js?v=account-profile" defer></script>
   <script src="./maplibre-gl.js" defer></script>
   <script src="./banner-map.js?v=location-controls" defer></script>
 </head>
@@ -92,11 +92,20 @@
       <h2 id="account-title">로그인</h2>
       <button type="button" class="close" data-close="account-dialog" aria-label="계정 창 닫기">×</button>
     </div>
-    <p class="muted">이 브라우저에서 사용할 프로필을 선택해 주세요.</p>
-    <div class="account-list" id="account-list"></div>
-    <div class="account-actions">
-      <a class="primary join-link" href="./join.html">신규 가입</a>
-      <button type="button" class="secondary" id="sign-out" hidden>로그아웃</button>
+    <div id="account-login-view">
+      <p class="muted">이 브라우저에서 사용할 프로필을 선택해 주세요.</p>
+      <div class="account-list" id="account-list"></div>
+      <div class="account-actions"><a class="primary join-link" href="./join.html">신규 가입</a></div>
+    </div>
+    <div id="account-profile-view" hidden>
+      <div class="profile-identity">
+        <span class="avatar" id="account-profile-avatar" aria-hidden="true"></span>
+        <div>
+          <strong id="account-profile-name"></strong>
+          <p class="muted" id="account-profile-birthday" hidden></p>
+        </div>
+      </div>
+      <button type="button" class="secondary" id="sign-out">로그아웃</button>
     </div>
   </dialog>
   <template id="account-option-template">
