@@ -475,11 +475,13 @@ function startOpenFreeMap() {
   }
 }
 
-addMapRestaurantSearch();
-loadGoogleMaps().then(startGoogleMap).catch(() => {
-  bannerMapContainer.replaceChildren();
-  loadKakaoMaps().then(startKakaoMap).catch(() => {
+if (!bannerMapContainer.closest(".hero").hidden) {
+  addMapRestaurantSearch();
+  loadGoogleMaps().then(startGoogleMap).catch(() => {
     bannerMapContainer.replaceChildren();
-    startOpenFreeMap();
+    loadKakaoMaps().then(startKakaoMap).catch(() => {
+      bannerMapContainer.replaceChildren();
+      startOpenFreeMap();
+    });
   });
-});
+}

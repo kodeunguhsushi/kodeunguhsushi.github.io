@@ -28,9 +28,12 @@ let saved = readSaved();
 const previousAccount = readSignIn();
 let activeAccount = hasAccount(previousAccount) ? previousAccount : null;
 
-let reviewView = "mine";
+const pageUrl = new URL(window.location.href);
+const reviewPageId = pageUrl.searchParams.get("review");
+const isReviewPage = reviewPageId !== null;
+let reviewView = "all";
 let reviewLoginRequest = null;
-const expandedComments = new Map();
+const openCommentForms = new Set();
 
 const byId = (id) => document.getElementById(id);
 const accountTrigger = byId("account-trigger");
@@ -86,6 +89,10 @@ function showReviewPlaceName(place) {
 
 function updateReviewPlaceLink(link, name) {
   link.textContent = name;
+  if (link.classList.contains("review-page-link")) {
+    link.setAttribute("aria-label", name + " 후기 보기");
+    return;
+  }
   const mapName = link.dataset.reviewPlaceProvider === "google" ? "구글맵" : "카카오맵";
   link.setAttribute("aria-label", name + " " + mapName + "에서 보기");
 }
@@ -194,20 +201,18 @@ function setupReviewDiscussion(card, reviewId) {
   const likeButton = card.querySelector(".review-like");
   const likeCount = card.querySelector(".like-count");
   const heartIcon = card.querySelector(".heart-icon");
-  const commentButton = card.querySelector(".comment-toggle");
+  const commentButton = card.querySelector(".comment-open");
   const commentCount = card.querySelector(".comment-count");
-  const commentPanel = card.querySelector(".comment-panel");
+  const commentPanel = card.querySelector(".discussion");
   const commentList = card.querySelector(".comment-list");
   const commentForm = card.querySelector(".comment-form");
   const commentField = commentForm.querySelector("textarea");
-  const commentLogin = card.querySelector(".comment-login");
+  const commentError = commentForm.querySelector(".comment-error");
   const error = card.querySelector(".review-action-error");
 
   card.id = `review-${reviewId}`;
-  commentPanel.id = `comments-${reviewId}`;
-  commentButton.setAttribute("aria-controls", commentPanel.id);
-  commentForm.hidden = !activeAccount;
-  commentLogin.hidden = Boolean(activeAccount);
+  commentForm.id = `comment-form-${reviewId}`;
+  commentButton.setAttribute("aria-controls", commentForm.id);
 
   function renderLikes() {
     const peopleWhoLiked = saved.likes?.[reviewId] || [];
@@ -225,6 +230,7 @@ function setupReviewDiscussion(card, reviewId) {
       ...(saved.comments?.[reviewId] || []),
     ];
     commentCount.textContent = comments.length;
+    commentButton.setAttribute("aria-label", `댓글 달기, 댓글 ${comments.length}개`);
     commentList.hidden = comments.length === 0;
     commentList.replaceChildren(...comments.map(({ author, text }) => {
       const row = document.createElement("li");
@@ -238,9 +244,11 @@ function setupReviewDiscussion(card, reviewId) {
     }));
   }
 
-  function expandComments(open) {
-    commentPanel.hidden = !open;
-    commentButton.setAttribute("aria-expanded", String(open));
+  function updateCommentPanel() {
+    const composing = Boolean(activeAccount) && openCommentForms.has(reviewId);
+    commentForm.hidden = !composing;
+    commentPanel.hidden = !composing && commentList.hidden;
+    commentButton.setAttribute("aria-expanded", String(composing));
   }
 
   likeButton.addEventListener("click", () => {
@@ -264,22 +272,23 @@ function setupReviewDiscussion(card, reviewId) {
   });
 
   commentButton.addEventListener("click", () => {
-    const open = commentPanel.hidden;
-    expandedComments.set(reviewId, open);
-    expandComments(open);
-  });
-  commentLogin.addEventListener("click", () => {
-    openAccountDialog({ reviewId, target: ".comment-form textarea" });
+    openCommentForms.add(reviewId);
+    if (!activeAccount) {
+      openAccountDialog({ reviewId, target: ".comment-form textarea" });
+      return;
+    }
+    updateCommentPanel();
+    commentField.focus();
   });
   commentForm.addEventListener("submit", (event) => {
     event.preventDefault();
     if (!activeAccount) return;
     const text = commentField.value.trim();
     if (!text) {
-      error.textContent = "댓글 내용을 입력해 주세요.";
+      commentError.textContent = "댓글 내용을 입력해 주세요.";
       return;
     }
-    error.textContent = "";
+    commentError.textContent = "";
     const comment = { author: activeAccount, text };
     try {
       saveChanges((state) => ({
@@ -287,17 +296,18 @@ function setupReviewDiscussion(card, reviewId) {
         comments: { ...state.comments, [reviewId]: [...(state.comments?.[reviewId] || []), comment] },
       }));
     } catch {
-      error.textContent = "댓글을 저장하지 못했어요. 다시 시도해 주세요.";
+      commentError.textContent = "댓글을 저장하지 못했어요. 다시 시도해 주세요.";
       return;
     }
     commentForm.reset();
     renderComments();
+    updateCommentPanel();
     announce.textContent = "댓글을 등록했어요.";
   });
 
   renderLikes();
   renderComments();
-  expandComments(expandedComments.get(reviewId) ?? !commentList.hidden);
+  updateCommentPanel();
 }
 
 function renderReview(review) {
@@ -307,18 +317,22 @@ function renderReview(review) {
   card.querySelector(".author").textContent = profile.name;
   card.querySelector(".date").textContent = formatter.format(new Date(review.date));
   const restaurant = card.querySelector(".restaurant");
-  const restaurantName = reviewPlaceNames.get(String(review.placeId)) || review.restaurant || review.placeQuery || "";
+  const restaurantName = reviewPlaceNames.get(String(review.placeId)) || review.restaurant || review.placeQuery || "음식점 후기";
+  const reviewUrl = `./?review=${encodeURIComponent(review.id)}`;
   restaurant.textContent = restaurantName;
-  restaurant.hidden = !restaurantName;
-  const detailUrl = review.placeProvider === "google"
+  const mapUrl = review.placeProvider === "google"
     ? googlePlaceUrl(review.placeId, restaurantName)
     : kakaoPlaceUrl(review.placeId);
-  if (restaurantName && detailUrl) {
+  if (!isReviewPage || mapUrl) {
     const placeLink = document.createElement("a");
-    placeLink.href = detailUrl;
-    placeLink.target = "_blank";
-    placeLink.rel = "noopener";
-    placeLink.dataset.reviewPlaceId = review.placeId;
+    placeLink.href = isReviewPage ? mapUrl : reviewUrl;
+    if (isReviewPage) {
+      placeLink.target = "_blank";
+      placeLink.rel = "noopener";
+    } else {
+      placeLink.className = "review-page-link";
+    }
+    if (review.placeId) placeLink.dataset.reviewPlaceId = review.placeId;
     placeLink.dataset.reviewPlaceProvider = review.placeProvider || "kakao";
     updateReviewPlaceLink(placeLink, restaurantName);
     restaurant.replaceChildren(placeLink);
@@ -327,20 +341,40 @@ function renderReview(review) {
 
   const gallery = card.querySelector(".photos");
   review.photos.forEach((src, index) => {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.setAttribute("aria-label", `후기 사진 ${index + 1} 크게 보기`);
+    const control = document.createElement(isReviewPage ? "button" : "a");
+    if (isReviewPage) {
+      control.type = "button";
+      control.setAttribute("aria-label", `후기 사진 ${index + 1} 크게 보기`);
+      control.addEventListener("click", () => showPhoto(src));
+    } else {
+      control.href = reviewUrl;
+      control.setAttribute("aria-label", `${restaurantName} 사진 ${index + 1}에서 후기 보기`);
+    }
     const image = document.createElement("img");
     image.src = src;
     image.alt = "";
-    button.append(image);
-    button.addEventListener("click", () => showPhoto(src));
-    gallery.append(button);
+    control.append(image);
+    gallery.append(control);
   });
   gallery.hidden = review.photos.length === 0;
 
   setupReviewDiscussion(card, review.id);
   return card;
+}
+
+function renderReviewPage(review) {
+  const message = byId("empty");
+  byId("reviews-title").textContent = "후기 상세";
+  message.hidden = Boolean(review);
+  if (!review) {
+    message.textContent = "이 브라우저에서 후기를 찾을 수 없어요.";
+    reviewList.replaceChildren();
+    document.title = "후기 상세 · 고등어봉초밥";
+    return;
+  }
+  const card = renderReview(review);
+  document.title = `${card.querySelector(".restaurant").textContent} 후기 · 고등어봉초밥`;
+  reviewList.replaceChildren(card);
 }
 
 function render() {
@@ -350,8 +384,8 @@ function render() {
   byId("login-label").hidden = signedIn;
   headerAvatar.hidden = !signedIn;
   accountTrigger.classList.toggle("signed-in", signedIn);
-  byId("profile-sidebar").hidden = !signedIn;
-  byId("workspace").classList.toggle("guest", !signedIn);
+  byId("profile-sidebar").hidden = !signedIn || isReviewPage;
+  byId("workspace").classList.toggle("guest", !signedIn || isReviewPage);
   if (signedIn) {
     const profile = displayProfile(activeAccount);
     avatar(headerAvatar, profile);
@@ -365,13 +399,18 @@ function render() {
     headerAvatar.replaceChildren();
   }
   byId("edit-profile").hidden = !canWrite;
+  const allReviews = [...saved.posts, ...catalog];
+  if (isReviewPage) {
+    renderReviewPage(allReviews.find((review) => review.id === reviewPageId));
+    return;
+  }
   const showAll = !canWrite || reviewView === "all";
   byId("reviews-title").textContent = staff ? "참가자 후기" : showAll ? "전체 후기" : "내 후기";
   byId("new-review").hidden = !canWrite;
   byId("review-view").hidden = !canWrite;
   reviewViewButtons.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.view === reviewView)));
 
-  const reviews = [...saved.posts, ...catalog].filter((review) => showAll || review.author === activeAccount);
+  const reviews = allReviews.filter((review) => showAll || review.author === activeAccount);
   byId("review-count").textContent = `후기 ${reviews.length}개`;
   byId("empty").hidden = reviews.length > 0;
   reviewList.replaceChildren(...reviews.map(renderReview));
@@ -509,7 +548,7 @@ function selectAccount(account) {
   const request = reviewLoginRequest;
   reviewLoginRequest = null;
   activeAccount = account;
-  reviewView = account && request ? "all" : "mine";
+  reviewView = "all";
   storeSignIn(account);
   accountDialog.close();
   render();
@@ -581,9 +620,14 @@ reviewDialog.addEventListener("cancel", (event) => {
   if (reviewForm.querySelector("[type=submit]").disabled) event.preventDefault();
 });
 
+if (isReviewPage) {
+  byId("site-hero").hidden = true;
+  byId("review-page-back").hidden = false;
+  byId("workspace").classList.add("review-page");
+  byId("review-section-head").classList.add("sr-only");
+}
 render();
 
-const pageUrl = new URL(window.location.href);
 if (pageUrl.searchParams.get("login") === "1") {
   pageUrl.searchParams.delete("login");
   history.replaceState(null, "", pageUrl);
