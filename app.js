@@ -207,17 +207,19 @@ function setupReviewDiscussion(card, reviewId) {
   const commentList = card.querySelector(".comment-list");
   const commentForm = card.querySelector(".comment-form");
   const commentField = commentForm.querySelector("textarea");
+  const commentPost = commentForm.querySelector(".comment-post");
   const commentError = commentForm.querySelector(".comment-error");
   const error = card.querySelector(".review-action-error");
 
   card.id = `review-${reviewId}`;
   commentForm.id = `comment-form-${reviewId}`;
   commentButton.setAttribute("aria-controls", commentForm.id);
+  if (activeAccount) avatar(commentForm.querySelector(".comment-avatar"), displayProfile(activeAccount), "mini");
 
   function renderLikes() {
     const peopleWhoLiked = saved.likes?.[reviewId] || [];
     const liked = peopleWhoLiked.includes(activeAccount);
-    heartIcon.textContent = liked ? "♥" : "♡";
+    heartIcon.textContent = liked ? "♥︎" : "♡";
     likeCount.textContent = peopleWhoLiked.length;
     likeButton.setAttribute("aria-label", `하트 ${peopleWhoLiked.length}개`);
     likeButton.setAttribute("aria-pressed", String(liked));
@@ -234,18 +236,24 @@ function setupReviewDiscussion(card, reviewId) {
     commentList.hidden = comments.length === 0;
     commentList.replaceChildren(...comments.map(({ author, text }) => {
       const row = document.createElement("li");
+      const profile = displayProfile(author);
+      const commentAvatar = document.createElement("span");
+      commentAvatar.setAttribute("aria-hidden", "true");
+      avatar(commentAvatar, profile, "mini");
+      const content = document.createElement("div");
       const name = document.createElement("strong");
-      name.textContent = author === "crew" ? "운영진" : displayProfile(author).name;
-      const message = document.createElement("p");
+      name.textContent = author === "crew" ? "운영진" : profile.name;
+      const message = document.createElement("span");
       message.className = "comment-text";
       message.textContent = text;
-      row.append(name, message);
+      content.append(name, message);
+      row.append(commentAvatar, content);
       return row;
     }));
   }
 
   function updateCommentPanel() {
-    const composing = Boolean(activeAccount) && openCommentForms.has(reviewId);
+    const composing = Boolean(activeAccount) && (isReviewPage || openCommentForms.has(reviewId));
     commentForm.hidden = !composing;
     commentPanel.hidden = !composing && commentList.hidden;
     commentButton.setAttribute("aria-expanded", String(composing));
@@ -280,6 +288,10 @@ function setupReviewDiscussion(card, reviewId) {
     updateCommentPanel();
     commentField.focus();
   });
+  commentField.addEventListener("input", () => {
+    commentPost.disabled = !commentField.value.trim();
+    commentError.textContent = "";
+  });
   commentForm.addEventListener("submit", (event) => {
     event.preventDefault();
     if (!activeAccount) return;
@@ -300,6 +312,7 @@ function setupReviewDiscussion(card, reviewId) {
       return;
     }
     commentForm.reset();
+    commentPost.disabled = true;
     renderComments();
     updateCommentPanel();
     announce.textContent = "댓글을 등록했어요.";

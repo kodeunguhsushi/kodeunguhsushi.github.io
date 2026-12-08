@@ -117,20 +117,29 @@ h2 { font-size: clamp(1.35rem, 4vw, 1.7rem); line-height: 1.24; letter-spacing: 
 .photos :is(button, a):only-child { aspect-ratio: 1.8; }
 .photos :is(button, a):focus-visible { outline-offset: -4px; }
 .photos img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.discussion { margin-top: 16px; border-top: 1px solid var(--rule); padding-top: 10px; }
-.review-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 10px; }
-.review-actions button { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; border: 1px solid var(--field); border-radius: 9px; padding: 3px 11px; background: var(--panel); color: var(--ink); font-size: .9rem; font-weight: 800; }
-.review-actions .comment-open { background: var(--accent-light); border-color: #bed5fa; color: var(--accent-ink); }
-.review-actions button:hover { border-color: var(--accent); }
-.review-actions .review-like[aria-pressed="true"] { background: #fff0f3; border-color: #f1bdce; color: #b62553; }
-.heart-icon { font-size: 1.25rem; line-height: 1; }
+.discussion { margin-top: 14px; border-top: 1px solid var(--rule); padding-top: 10px; }
+.review-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 6px 0 1px; }
+.review-actions button { --reaction-bg: var(--panel); display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 44px; min-height: 44px; border: 0; border-radius: 10px; padding: 4px 8px; background: var(--reaction-bg); color: var(--ink); font-size: .85rem; font-weight: 750; }
+.review-actions button:hover, .review-actions .comment-open[aria-expanded="true"] { --reaction-bg: var(--paper); }
+.review-actions .review-like[aria-pressed="true"] { color: #de2b57; }
+.heart-icon { font-family: "Segoe UI Symbol", Arial, sans-serif; font-size: 1.62rem; line-height: 1; }
+.comment-icon { position: relative; display: block; width: 19px; height: 18px; border: 1.7px solid currentColor; border-radius: 50%; }
+.comment-icon::after { content: ""; position: absolute; bottom: -2px; left: 0; width: 5px; height: 5px; border-bottom: 1.7px solid currentColor; border-left: 1.7px solid currentColor; background: var(--reaction-bg); transform: skew(-16deg, -10deg); }
+.comment-count { color: var(--muted); }
+.review-like-summary { font-size: .875rem; font-weight: 800; }
 .review-action-error:empty, .comment-error:empty { margin: 0; }
 .comment-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.comment-list li { background: var(--paper); border-radius: 8px; padding: 8px 11px; overflow-wrap: anywhere; }
-.comment-list strong { display: block; font-size: .82rem; color: var(--accent-ink); }
-.comment-text { margin-top: 2px; font-size: .9rem; }
-.comment-list:not([hidden]) + .comment-form { margin-top: 9px; }
-.comment-form textarea { display: block; margin: 4px 0 6px; font-weight: 400; }
+.comment-list li, .comment-compose-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 9px; }
+.comment-list li { padding: 4px 0; overflow-wrap: anywhere; }
+.comment-list li > div { padding-top: 4px; font-size: .88rem; }
+.comment-list strong { margin-right: 6px; font-weight: 800; }
+.comment-list:not([hidden]) + .comment-form { margin-top: 10px; }
+.comment-compose-row { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; border: 1px solid var(--rule); border-radius: 22px; padding: 4px 8px; }
+.comment-field { min-width: 0; }
+.comment-form textarea { display: block; min-height: 42px; padding: 9px 4px; border: 0; border-radius: 6px; background: none; font-size: .9rem; font-weight: 400; }
+.comment-post { min-width: 44px; min-height: 44px; padding: 5px; border: 0; border-radius: 7px; background: none; color: var(--accent-ink); font-size: .875rem; font-weight: 850; }
+.comment-post:not(:disabled):hover { background: var(--accent-light); }
+.comment-post:disabled { opacity: 1; color: var(--muted); cursor: default; }
 .empty { padding: 20px; color: var(--muted); }
 dialog { border: 1px solid var(--rule); border-radius: 18px; width: min(520px, calc(100% - 28px)); background: var(--panel); color: var(--ink); padding: clamp(16px, 4vw, 24px); max-height: min(88dvh, 800px); }
 dialog::backdrop { background: #14213577; }
