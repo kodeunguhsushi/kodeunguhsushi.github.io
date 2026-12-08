@@ -116,10 +116,13 @@ function addMapRestaurantSearch(showPlace) {
 
   new ResizeObserver(([entry]) => {
     const widget = card.querySelector("gmp-place-details-compact");
-    if (widget && entry.contentRect.width) {
-      widget.orientation = entry.contentRect.width >= 350 ? "horizontal" : "vertical";
-    }
+    if (widget && entry.contentRect.width) setCardOrientation(widget, entry.contentRect.width);
   }).observe(card);
+
+  function setCardOrientation(widget, width) {
+    const orientation = width >= 350 ? "horizontal" : "vertical";
+    if (widget.getAttribute("orientation") !== orientation) widget.setAttribute("orientation", orientation);
+  }
 
   back.addEventListener("click", () => {
     details.hidden = true;
@@ -176,7 +179,7 @@ function addMapRestaurantSearch(showPlace) {
         results.hidden = true;
         status.textContent = "";
         details.hidden = false;
-        widget.orientation = card.clientWidth >= 350 ? "horizontal" : "vertical";
+        setCardOrientation(widget, card.clientWidth);
         card.replaceChildren(widget);
         announcement.textContent = marked ? "지도에 위치를 표시했어요." : "선택한 매장의 상세 정보예요.";
         back.focus();
