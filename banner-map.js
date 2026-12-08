@@ -13,7 +13,6 @@ function createLocationDot() {
 }
 
 function addLocationButton({ showPosition, onMapClick }) {
-  const controls = document.querySelector("#map-location");
   const button = document.querySelector("#locate-me");
   const pickButton = document.querySelector("#pick-location");
   const status = document.querySelector("#location-status");
@@ -24,10 +23,10 @@ function addLocationButton({ showPosition, onMapClick }) {
     isPicking = active;
     bannerMapContainer.classList.toggle("is-picking", active);
     pickButton.setAttribute("aria-pressed", String(active));
-    pickButton.textContent = active ? "위치 선택 취소" : "지도에서 위치 선택";
+    pickButton.textContent = active ? "위치 선택 취소" : "지도에서 직접 선택";
   }
 
-  controls.hidden = false;
+  button.hidden = false;
   pickButton.addEventListener("click", () => {
     setPicking(!isPicking);
     status.textContent = isPicking ? "지도에서 표시할 위치를 눌러 주세요." : "위치 선택을 취소했어요.";
@@ -36,6 +35,7 @@ function addLocationButton({ showPosition, onMapClick }) {
     if (!isPicking) return;
     setPicking(false);
     showPosition(lat, lng);
+    pickButton.hidden = true;
     status.textContent = "";
     announcement.textContent = "선택한 위치를 지도에 표시했어요.";
   });
@@ -53,7 +53,7 @@ function addLocationButton({ showPosition, onMapClick }) {
     status.textContent = "현재 위치를 확인하고 있어요.";
     let finished = false;
     const unavailable = "기기에서 위치를 받지 못했어요. 위치 서비스를 켜거나 Safari·Chrome에서 다시 시도해 주세요.";
-    const denied = "이 사이트의 위치 권한이 꺼져 있어요. 브라우저의 사이트 설정에서 허용해 주세요.";
+    const denied = "브라우저 설정에서 위치 권한을 허용해 주세요.";
     const deadline = setTimeout(() => finish(unavailable, true), 25000);
 
     function finish(message, canPick) {
@@ -337,6 +337,7 @@ async function startGoogleMap(maps) {
     mapId: googleMapId,
     gestureHandling: "cooperative",
     clickableIcons: false,
+    cameraControl: false,
     mapTypeControl: false,
     streetViewControl: false,
     fullscreenControl: false,
