@@ -9,10 +9,11 @@
   <title>고등어봉초밥</title>
   <link rel="icon" type="image/png" href="./mackerel-sushi.png">
   <link rel="stylesheet" href="./maplibre-gl.css">
-  <link rel="stylesheet" href="./style.css?v=location-controls">
+  <link rel="stylesheet" href="./style.css?v=signup">
   <script src="./kakao-maps.js" data-kakao-maps-key="9cca2c91d44d347af6a253d596c06b08" defer></script>
   <script src="./google-maps.js?v=map-search" data-google-maps-key="AIzaSyAsbT01iz8ZkPuL5cWgd87Yfi_LML6bKAY" data-google-map-id="b03e394f5cefa157fd13182b" defer></script>
-  <script src="./app.js" defer></script>
+  <script src="./profile-data.js" defer></script>
+  <script src="./app.js?v=signup" defer></script>
   <script src="./maplibre-gl.js" defer></script>
   <script src="./banner-map.js?v=location-controls" defer></script>
 </head>
@@ -59,7 +60,11 @@
         <p class="small-label" id="profile-title">체험 프로필</p>
         <div class="profile-identity">
           <span class="avatar" id="profile-avatar" aria-hidden="true"></span>
-          <div><strong id="profile-name"></strong><p id="profile-role" class="muted"></p></div>
+          <div>
+            <strong id="profile-name"></strong>
+            <p id="profile-role" class="muted"></p>
+            <p id="profile-birthday" class="muted" hidden></p>
+          </div>
         </div>
         <button class="secondary" type="button" id="edit-profile">프로필 편집</button>
       </aside>
@@ -87,14 +92,16 @@
       <h2 id="account-title">로그인</h2>
       <button type="button" class="close" data-close="account-dialog" aria-label="계정 창 닫기">×</button>
     </div>
-    <p class="muted">체험할 계정을 선택해 주세요.</p>
-    <div class="account-list">
-      <button type="button" class="account-option" data-account="bom"><span class="avatar mini" aria-hidden="true"></span><span class="account-name"></span></button>
-      <button type="button" class="account-option" data-account="sol"><span class="avatar mini" aria-hidden="true"></span><span class="account-name"></span></button>
-      <button type="button" class="account-option" data-account="crew"><span class="avatar mini" aria-hidden="true"></span><span class="account-name"></span></button>
+    <p class="muted">이 브라우저에서 사용할 프로필을 선택해 주세요.</p>
+    <div class="account-list" id="account-list"></div>
+    <div class="account-actions">
+      <a class="primary join-link" href="./join.html">신규 가입</a>
+      <button type="button" class="secondary" id="sign-out" hidden>로그아웃</button>
     </div>
-    <button type="button" class="secondary" id="sign-out" hidden>로그아웃</button>
   </dialog>
+  <template id="account-option-template">
+    <button type="button" class="account-option"><span class="avatar mini" aria-hidden="true"></span><span class="account-name"></span></button>
+  </template>
   <dialog id="profile-dialog" aria-labelledby="profile-edit-title">
     <form id="profile-form">
       <div class="dialog-head">
@@ -102,8 +109,8 @@
         <button type="button" class="close" data-close="profile-dialog" aria-label="프로필 편집 닫기">×</button>
       </div>
       <span class="avatar profile-preview" id="profile-preview" aria-hidden="true"></span>
-      <label for="profile-display-name">이름</label>
-      <input id="profile-display-name" name="name" maxlength="24" placeholder="후기에 표시할 이름" required>
+      <label for="profile-display-name">닉네임</label>
+      <input id="profile-display-name" name="name" maxlength="24" placeholder="후기에 표시할 닉네임" required>
       <label for="profile-picture">프로필 사진 <span class="muted">선택</span></label>
       <input type="file" id="profile-picture" accept="image/jpeg,image/png,image/webp">
       <p class="error" id="profile-error" role="alert"></p>

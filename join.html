@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#2f1d16">
+  <title>신규 가입 · 고등어봉초밥</title>
+  <link rel="icon" type="image/png" href="./mackerel-sushi.png">
+  <link rel="stylesheet" href="./style.css?v=signup">
+  <script src="./profile-data.js" defer></script>
+  <script src="./join.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div class="frame top-content">
+      <a class="brand" href="./" aria-label="고등어봉초밥 처음으로"><img src="./mackerel-sushi.png" alt="" width="38" height="38">고등어봉초밥</a>
+      <a class="secondary join-link" href="./?login=1">로그인</a>
+    </div>
+  </header>
+  <main class="frame join-main">
+    <section class="join-card" aria-labelledby="join-title">
+      <h1 id="join-title">신규 가입</h1>
+      <p class="join-intro">후기에 사용할 프로필을 만들어 주세요.</p>
+      <form id="join-form" aria-describedby="join-storage-note">
+        <fieldset class="join-fields" id="join-fields">
+          <legend class="sr-only">프로필 정보</legend>
+          <div class="join-photo">
+            <span class="avatar profile-preview" id="join-preview" aria-hidden="true"><img src="./mackerel-sushi.png" alt=""></span>
+            <div>
+              <label for="join-photo">프로필 사진 <span class="muted">선택</span></label>
+              <input type="file" id="join-photo" accept="image/jpeg,image/png,image/webp" aria-describedby="join-photo-hint">
+              <p class="muted" id="join-photo-hint">JPG, PNG, WebP · 최대 15MB</p>
+            </div>
+          </div>
+          <div>
+            <label for="join-name">닉네임</label>
+            <input id="join-name" type="text" autocomplete="nickname" maxlength="24" placeholder="후기에 표시할 닉네임" required>
+          </div>
+          <fieldset class="join-birthday">
+            <legend>생일</legend>
+            <div class="join-birthday-fields">
+              <div>
+                <label for="join-month" class="sr-only">생일 월</label>
+                <select id="join-month" autocomplete="bday-month" required><option value="">월 선택</option></select>
+              </div>
+              <div>
+                <label for="join-day" class="sr-only">생일 일</label>
+                <select id="join-day" autocomplete="bday-day" required disabled><option value="">일 선택</option></select>
+              </div>
+            </div>
+          </fieldset>
+        </fieldset>
+        <p id="join-error" class="error join-error" role="alert"></p>
+        <p class="muted join-note" id="join-storage-note">가입 정보는 이 브라우저에만 저장돼요.</p>
+        <button id="join-submit" class="primary join-submit" type="submit" disabled>가입하기</button>
+        <noscript><p class="error">가입을 하려면 브라우저에서 자바스크립트를 켜 주세요.</p></noscript>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

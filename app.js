@@ -24,34 +24,18 @@ const initialReplies = {
   "demo-bom": ["혼자 점심 먹기 편한지 궁금했는데, 자리 이야기까지 남겨 주셔서 고마워요!"],
   "demo-sol": ["점심에 가는 분들께 도움이 되겠어요. 방문 시간까지 알려 주셔서 감사합니다!"],
 };
-const storageKey = "steplog-review-sample-v1";
-const accountKey = "hanip-demo-account";
-
-function readSaved() {
-  try {
-    const value = JSON.parse(localStorage.getItem(storageKey));
-    if (Array.isArray(value?.posts) && value.replies) return value;
-  } catch {
-    // The sample can still be previewed when local storage is unavailable.
-  }
-  return { posts: [], replies: {} };
-}
-
 let saved = readSaved();
-let activeAccount = null;
-try {
-  const account = sessionStorage.getItem(accountKey);
-  if (Object.hasOwn(people, account)) activeAccount = account;
-} catch {
-  // Account selection can still work until the page is closed or refreshed.
-}
+const previousAccount = readSignIn();
+let activeAccount = hasAccount(previousAccount) ? previousAccount : null;
+
 let reviewView = "mine";
 
 const byId = (id) => document.getElementById(id);
 const accountTrigger = byId("account-trigger");
 const headerAvatar = byId("account-avatar");
 const accountDialog = byId("account-dialog");
-const accountOptions = [...document.querySelectorAll("[data-account]")];
+const accountList = byId("account-list");
+const accountOptionTemplate = byId("account-option-template");
 const signOut = byId("sign-out");
 const reviewViewButtons = [...document.querySelectorAll("[data-view]")];
 const reviewList = byId("review-list");
@@ -74,8 +58,6 @@ const profileError = byId("profile-error");
 const photoInput = byId("review-images");
 const announce = byId("announcement");
 const formatter = new Intl.DateTimeFormat("ko-KR", { dateStyle: "medium", timeZone: "Asia/Seoul" });
-const imageTypes = ["image/jpeg", "image/png", "image/webp"];
-const maxImageBytes = 15 * 1024 * 1024;
 let profilePreviewUrl = "";
 let restaurantSearchTimer;
 let restaurantSearchVersion = 0;
@@ -169,26 +151,20 @@ function scheduleRestaurantSearch(event) {
   }
 }
 
+function hasAccount(account) {
+  return Object.hasOwn(people, account) || Object.hasOwn(saved.members || {}, account);
+}
+
 function displayProfile(id) {
-  const original = people[id];
+  const original = Object.hasOwn(people, id) ? people[id] : saved.members?.[id] || { name: "참가자" };
   const edited = saved.profiles?.[id];
-  return edited ? { ...original, ...edited, initial: Array.from(edited.name)[0] } : original;
+  const profile = { ...original, ...edited };
+  const initial = (!edited && original.initial) || Array.from(profile.name)[0];
+  return { ...profile, initial };
 }
 
-function avatar(element, profile, size = "") {
-  element.className = ["avatar", size, profile.color].filter(Boolean).join(" ");
-  element.textContent = profile.initial;
-  if (profile.photo) {
-    const image = document.createElement("img");
-    image.src = profile.photo;
-    image.alt = "";
-    element.replaceChildren(image);
-  }
-}
-
-function saveChanges(next) {
-  localStorage.setItem(storageKey, JSON.stringify(next));
-  saved = next;
+function saveChanges(update) {
+  saved = updateSaved(update);
 }
 
 function showPhoto(src) {
@@ -262,10 +238,10 @@ function renderReview(review) {
       return;
     }
     try {
-      saveChanges({
-        ...saved,
-        replies: { ...saved.replies, [review.id]: [...(saved.replies[review.id] || []), message] },
-      });
+      saveChanges((state) => ({
+        ...state,
+        replies: { ...state.replies, [review.id]: [...(state.replies[review.id] || []), message] },
+      }));
     } catch {
       error.textContent = "브라우저에 댓글을 저장하지 못했습니다.";
       return;
@@ -291,6 +267,9 @@ function render() {
     accountTrigger.setAttribute("aria-label", profile.name + " 계정 메뉴");
     byId("profile-name").textContent = profile.name;
     byId("profile-role").textContent = staff ? "운영진 보기" : "참가자 보기";
+    const birthday = byId("profile-birthday");
+    birthday.hidden = !profile.birthday;
+    birthday.textContent = profile.birthday ? `생일 ${profile.birthday.month}월 ${profile.birthday.day}일` : "";
     avatar(byId("profile-avatar"), profile);
   } else {
     accountTrigger.setAttribute("aria-label", "로그인");
@@ -307,23 +286,6 @@ function render() {
   byId("review-count").textContent = `후기 ${reviews.length}개`;
   byId("empty").hidden = reviews.length > 0;
   reviewList.replaceChildren(...reviews.map(renderReview));
-}
-
-async function makePhoto(file, maxSize = 1100) {
-  const bitmap = await createImageBitmap(file);
-  try {
-    const scale = Math.min(1, maxSize / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-    const context = canvas.getContext("2d");
-    context.fillStyle = "#fff";
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL("image/jpeg", 0.78);
-  } finally {
-    bitmap.close();
-  }
 }
 
 function updateProfilePreview() {
@@ -350,7 +312,7 @@ profilePictureInput.addEventListener("change", () => {
   clearProfilePreview();
   profileError.textContent = "";
   const file = profilePictureInput.files[0];
-  if (file && (!imageTypes.includes(file.type) || file.size > maxImageBytes)) {
+  if (file && !isSupportedPhoto(file)) {
     profileError.textContent = "15MB 이하의 JPG, PNG, WebP 사진을 선택해 주세요.";
     profilePictureInput.value = "";
   } else if (file) {
@@ -387,7 +349,11 @@ profileForm.addEventListener("submit", async (event) => {
     close.disabled = false;
   }
   try {
-    saveChanges({ ...saved, profiles: { ...saved.profiles, [owner]: { name, photo } } });
+    const group = Object.hasOwn(people, owner) ? "profiles" : "members";
+    saveChanges((state) => ({
+      ...state,
+      [group]: { ...state[group], [owner]: { ...state[group]?.[owner], name, photo } },
+    }));
   } catch {
     profileError.textContent = "브라우저에 프로필을 저장하지 못했습니다.";
     return;
@@ -420,34 +386,34 @@ byId("new-review").addEventListener("click", () => {
 document.querySelectorAll("[data-close]").forEach((button) => {
   button.addEventListener("click", () => byId(button.dataset.close).close());
 });
-accountTrigger.addEventListener("click", () => {
+function openAccountDialog() {
+  saved = readSaved();
   byId("account-title").textContent = activeAccount ? "계정 전환" : "로그인";
   signOut.hidden = !activeAccount;
-  for (const option of accountOptions) {
-    const account = option.dataset.account;
+  const accounts = [...Object.keys(saved.members || {}), ...Object.keys(people)];
+  accountList.replaceChildren(...accounts.map((account) => {
+    const option = accountOptionTemplate.content.firstElementChild.cloneNode(true);
+    option.dataset.account = account;
     const profile = displayProfile(account);
     avatar(option.querySelector(".avatar"), profile, "mini");
     option.querySelector(".account-name").textContent = profile.name;
     option.setAttribute("aria-current", String(account === activeAccount));
-  }
+    option.addEventListener("click", () => selectAccount(account));
+    return option;
+  }));
   accountDialog.showModal();
-});
+}
 
 function selectAccount(account) {
   activeAccount = account;
   reviewView = "mine";
-  try {
-    if (account) sessionStorage.setItem(accountKey, account);
-    else sessionStorage.removeItem(accountKey);
-  } catch {
-    // Restrictive browsers may only hold the selection in memory.
-  }
+  storeSignIn(account);
   accountDialog.close();
   render();
   accountTrigger.focus();
 }
 
-accountOptions.forEach((option) => option.addEventListener("click", () => selectAccount(option.dataset.account)));
+accountTrigger.addEventListener("click", openAccountDialog);
 signOut.addEventListener("click", () => selectAccount(null));
 reviewViewButtons.forEach((button) => button.addEventListener("click", () => {
   reviewView = button.dataset.view;
@@ -466,7 +432,7 @@ reviewForm.addEventListener("submit", async (event) => {
     error.textContent = "음식점 이름, 제목, 후기를 입력해 주세요.";
     return;
   }
-  if (files.length > 3 || files.some((file) => !imageTypes.includes(file.type) || file.size > maxImageBytes)) {
+  if (files.length > 3 || files.some((file) => !isSupportedPhoto(file))) {
     error.textContent = "JPG, PNG, WebP 사진을 3장까지 선택해 주세요. 사진 한 장은 최대 15MB입니다.";
     return;
   }
@@ -478,7 +444,7 @@ reviewForm.addEventListener("submit", async (event) => {
   closeButton.disabled = true;
   let photos;
   try {
-    photos = await Promise.all(files.map(makePhoto));
+    photos = await Promise.all(files.map((file) => makePhoto(file)));
   } catch {
     error.textContent = "사진을 읽지 못했습니다. 다른 사진으로 다시 시도해 주세요.";
   } finally {
@@ -495,7 +461,7 @@ reviewForm.addEventListener("submit", async (event) => {
     review.restaurant = restaurant;
   }
   try {
-    saveChanges({ ...saved, posts: [review, ...saved.posts] });
+    saveChanges((state) => ({ ...state, posts: [review, ...state.posts] }));
   } catch {
     error.textContent = "브라우저에 저장할 수 없습니다. 사진을 줄여 다시 시도해 주세요.";
     return;
@@ -513,3 +479,10 @@ reviewDialog.addEventListener("cancel", (event) => {
 });
 
 render();
+
+const pageUrl = new URL(window.location.href);
+if (pageUrl.searchParams.get("login") === "1") {
+  pageUrl.searchParams.delete("login");
+  history.replaceState(null, "", pageUrl);
+  openAccountDialog();
+}

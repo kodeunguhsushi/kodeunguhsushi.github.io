@@ -32,6 +32,8 @@ button:disabled { cursor: progress; opacity: .65; }
 .account-list { display: grid; gap: 8px; margin: 14px 0; }
 .account-option { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid var(--rule); border-radius: 9px; background: #fff; font-weight: 700; text-align: left; overflow-wrap: anywhere; }
 .account-option:hover, .account-option[aria-current="true"] { background: var(--accent-light); }
+.account-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.join-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; text-decoration: none; }
 .hero { overflow: hidden; display: grid; grid-template-columns: minmax(382px, .88fr) minmax(0, 1.12fr); grid-template-rows: auto 1fr; margin-top: 32px; border: 1px solid var(--rule); border-radius: 23px; background: #2f1d16; color: #fff; }
 .hero-copy { grid-column: 1; grid-row: 1 / 3; align-self: center; min-width: 0; padding: 34px clamp(22px, 3.4vw, 42px); }
 .hero:has(.map-search-panel:not([hidden])) .hero-copy { grid-row: 1; }
@@ -143,6 +145,24 @@ dialog input, dialog textarea { margin-top: 4px; }
 .site-footer a, .site-info a { color: var(--accent-hover); }
 .site-info { max-width: 42rem; padding-block: 30px; }
 .site-info h1, .site-info p { margin-top: 16px; }
+.join-main { width: min(100% - 32px, 510px); padding-block: clamp(22px, 6vw, 68px); }
+.join-card { padding: clamp(18px, 5vw, 34px); border: 1px solid var(--rule); border-radius: 22px; background: var(--panel); }
+.join-card h1 { font-size: clamp(1.85rem, 5vw, 2.4rem); line-height: 1.15; letter-spacing: -.055em; }
+.join-intro { margin: 8px 0 26px; color: var(--muted); }
+.join-fields, .join-birthday { min-width: 0; margin: 0; padding: 0; border: 0; }
+.join-fields { display: grid; gap: 20px; }
+.join-photo { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: center; gap: 14px; }
+.join-photo input { min-width: 0; padding: 0; border: 0; border-radius: 0; font-size: .875rem; }
+.join-photo input::file-selector-button { min-height: 38px; margin-right: 8px; padding: 0 9px; border: 1px solid var(--accent-rule); border-radius: 8px; background: var(--accent-light); color: var(--accent-hover); font: inherit; font-weight: 750; cursor: pointer; }
+.join-photo .muted { font-size: .8rem; }
+.join-card label, .join-birthday legend { margin-bottom: 4px; font-size: .9rem; font-weight: 750; }
+.join-birthday legend { padding: 0; }
+.join-birthday-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.join-card select { width: 100%; min-height: 44px; padding: 8px 26px 8px 11px; border: 1px solid #d6c5b7; border-radius: 8px; background: var(--panel); color: var(--ink); font: inherit; }
+.join-card select:disabled { background: var(--paper); color: var(--muted); }
+.join-note { margin: 18px 0 10px; }
+.join-error:empty { margin: 0; }
+.join-submit { width: 100%; min-height: 46px; }
 .close { border: 0; border-radius: 9px; background: var(--paper); font-size: 1.45rem; width: 38px; height: 38px; line-height: 1; }
 #large-photo { display: block; width: 100%; max-height: 64vh; object-fit: contain; }
 .error { color: #a02646; font-size: .875rem; margin: 7px 0; }
