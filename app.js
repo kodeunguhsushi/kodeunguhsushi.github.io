@@ -3,7 +3,7 @@ const people = {
   sol: { name: "노을", initial: "노", color: "solar" },
   crew: { name: "리뷰 운영진", initial: "운", color: "staff" },
 };
-const reviewCategories = new Map([
+const presetReviewCategories = new Map([
   ["chicken", "치킨"],
   ["japanese", "일식"],
   ["korean-table", "한정식"],
@@ -15,8 +15,8 @@ const reviewCategories = new Map([
   ["cafe", "카페·디저트"],
   ["pub", "주점"],
   ["other", "기타"],
-  ["uncategorized", "미분류"],
 ]);
+const noReviewCategory = "미분류";
 
 const catalog = [
   {
@@ -45,6 +45,8 @@ let activeAccount = hasAccount(previousAccount) ? previousAccount : null;
 const pageUrl = new URL(window.location.href);
 const reviewPageId = pageUrl.searchParams.get("review");
 const isReviewPage = reviewPageId !== null;
+const reviewAuthorId = pageUrl.searchParams.get("author");
+const isAuthorPage = !isReviewPage && reviewAuthorId !== null;
 let reviewView = pageUrl.searchParams.get("view") === "mine" ? "mine" : "all";
 let reviewLoginRequest = null;
 const openCommentForms = new Set();
@@ -67,6 +69,7 @@ const deleteDialog = byId("delete-dialog");
 const reviewForm = byId("review-form");
 const reviewBodyInput = byId("review-body");
 const reviewCategoryInput = byId("review-category");
+const reviewCategorySuggestions = byId("review-category-options");
 const reviewSubmit = reviewForm.querySelector("[type=submit]");
 const reviewClose = reviewForm.querySelector("[data-close]");
 const ratingOptions = byId("review-rating-options");
@@ -116,16 +119,50 @@ function reviewPageUrl(id) {
   return `./?review=${encodeURIComponent(id)}`;
 }
 
+function reviewAuthorUrl(id) {
+  return `./?author=${encodeURIComponent(id)}#reviews-title`;
+}
+
 function isReviewRating(value) {
   return typeof value === "number" && value >= .5 && value <= 5 && Number.isInteger(value * 2);
 }
 
-function reviewCategory(review) {
-  return reviewCategories.has(review.category) ? review.category : "uncategorized";
+function normalizeReviewCategory(name) {
+  return typeof name === "string" ? name.normalize("NFKC").trim().replace(/\s+/g, " ") : "";
 }
 
-for (const [value, label] of reviewCategories) {
-  if (value !== "uncategorized") reviewCategoryInput.add(new Option(label, value));
+function reviewCategoryKey(name) {
+  return name.toLocaleLowerCase("ko-KR");
+}
+
+function reviewCategoryName(review) {
+  return normalizeReviewCategory(review.categoryName || presetReviewCategories.get(review.category)) || noReviewCategory;
+}
+
+function reservedReviewCategory(name) {
+  return name === "전체" || name === "카테고리 등록";
+}
+
+function rankedReviewCategories(state = saved) {
+  const categories = new Map();
+  function add(name, count = 0) {
+    const key = reviewCategoryKey(name);
+    if (!key || name === noReviewCategory || reservedReviewCategory(name)) return;
+    if (!categories.has(key)) categories.set(key, { key, name, count: 0 });
+    categories.get(key).count += count;
+  }
+  for (const name of presetReviewCategories.values()) add(name);
+  for (const name of state.registeredReviewCategories || []) add(normalizeReviewCategory(name));
+  for (const review of state.posts) add(reviewCategoryName(review), 1);
+  return [...categories.values()].sort((left, right) => right.count - left.count);
+}
+
+function rememberReviewCategory(state, name) {
+  if (!name || name === noReviewCategory) return { state, name: undefined };
+  const existing = rankedReviewCategories(state).find(({ key }) => key === reviewCategoryKey(name));
+  if (existing) return { state, name: existing.name };
+  const registeredReviewCategories = [...(state.registeredReviewCategories || []), name];
+  return { state: { ...state, registeredReviewCategories }, name };
 }
 
 function updateRatingPicker() {
@@ -455,7 +492,7 @@ function setupReviewDiscussion(card, reviewId) {
     const row = commentTemplate.content.firstElementChild.cloneNode(true);
     if (comment.deleted) {
       row.classList.add("comment-deleted");
-      row.querySelector(".avatar").hidden = true;
+      row.querySelector(".comment-profile-link").hidden = true;
       row.querySelector(".comment-controls").hidden = true;
       row.querySelector(".comment-like").hidden = true;
       row.querySelector(".comment-text").textContent = "삭제된 댓글입니다.";
@@ -463,11 +500,13 @@ function setupReviewDiscussion(card, reviewId) {
     }
     avatar(row.querySelector(".avatar"), displayProfile(comment.author), "mini");
     row.querySelector(".comment-author").textContent = commentAuthorName(comment.author);
+    row.querySelector(".comment-profile-link").href = reviewAuthorUrl(comment.author);
     row.querySelector(".comment-text").textContent = comment.text;
     const replyTo = commentsById.get(comment.replyToId);
     if (replyTo && !replyTo.deleted && replyTo.id !== comment.parentId) {
       const mention = row.querySelector(".comment-mention");
       mention.textContent = `@${commentAuthorName(replyTo.author)} `;
+      mention.href = reviewAuthorUrl(replyTo.author);
       mention.hidden = false;
     }
     row.querySelector(".comment-reply").addEventListener("click", () => openComposer(comment.id));
@@ -586,6 +625,7 @@ function renderReview(review) {
   const profile = displayProfile(review.author);
   avatar(card.querySelector(".avatar"), profile, "mini");
   card.querySelector(".author").textContent = profile.name;
+  card.querySelector(".review-author-link").href = reviewAuthorUrl(review.author);
   card.querySelector(".date").textContent = formatter.format(new Date(review.date));
   const restaurant = card.querySelector(".restaurant");
   const restaurantName = reviewPlaceNames.get(String(review.placeId)) || review.restaurant || review.placeQuery || "음식점 후기";
@@ -608,10 +648,10 @@ function renderReview(review) {
     updateReviewPlaceLink(placeLink, restaurantName);
     restaurant.replaceChildren(placeLink);
   }
-  const category = reviewCategory(review);
-  if (category !== "uncategorized") {
+  const category = reviewCategoryName(review);
+  if (category !== noReviewCategory) {
     const badge = card.querySelector(".review-category");
-    badge.textContent = reviewCategories.get(category);
+    badge.textContent = category;
     badge.hidden = false;
   }
   card.querySelector(".review-body").textContent = [review.title, review.body].filter(Boolean).join("\n\n");
@@ -670,6 +710,13 @@ function renderReviewPage(review) {
   reviewList.replaceChildren(card);
 }
 
+function renderReviewList(reviews, emptyMessage) {
+  byId("review-count").textContent = `후기 ${reviews.length}개`;
+  byId("empty").hidden = reviews.length > 0;
+  byId("empty").textContent = emptyMessage;
+  reviewList.replaceChildren(...reviews.map(renderReview));
+}
+
 function render() {
   const signedIn = Boolean(activeAccount);
   const staff = activeAccount === "crew";
@@ -691,6 +738,17 @@ function render() {
     renderReviewPage(allReviews.find((review) => review.id === reviewPageId));
     return;
   }
+  if (isAuthorPage) {
+    const author = hasAccount(reviewAuthorId) ? displayProfile(reviewAuthorId) : null;
+    const heading = author ? `${author.name}님이 쓴 후기` : "작성자 후기";
+    byId("reviews-title").textContent = heading;
+    document.title = `${heading} · 고등어봉초밥`;
+    renderReviewList(
+      author ? allReviews.filter((review) => review.author === reviewAuthorId) : [],
+      author ? "아직 작성한 후기가 없어요." : "이 브라우저에서 작성자를 찾을 수 없어요.",
+    );
+    return;
+  }
   const showAll = !signedIn || reviewView === "all";
   byId("reviews-title").textContent = showAll ? (staff ? "참가자 후기" : "전체 후기") : "내 후기";
   byId("new-review").hidden = !canWrite;
@@ -698,10 +756,7 @@ function render() {
   reviewViewButtons.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.view === reviewView)));
 
   const reviews = allReviews.filter((review) => showAll || review.author === activeAccount);
-  byId("review-count").textContent = `후기 ${reviews.length}개`;
-  byId("empty").hidden = reviews.length > 0;
-  byId("empty").textContent = showAll ? "첫 후기를 남겨 보세요." : "아직 작성한 후기가 없어요.";
-  reviewList.replaceChildren(...reviews.map(renderReview));
+  renderReviewList(reviews, showAll ? "첫 후기를 남겨 보세요." : "아직 작성한 후기가 없어요.");
 }
 
 function updateProfilePreview() {
@@ -822,6 +877,10 @@ function renderReviewPhotoPreviews() {
 
 function openReviewForm(review = null) {
   reviewForm.reset();
+  reviewCategorySuggestions.replaceChildren(
+    new Option(noReviewCategory, noReviewCategory),
+    ...rankedReviewCategories(readSaved()).map(({ name }) => new Option(name, name)),
+  );
   editingReview = review ? { review, photos: [...review.photos] } : null;
   selectedReviewPlace = null;
   clearRestaurantResults();
@@ -831,7 +890,8 @@ function openReviewForm(review = null) {
   if (review) {
     restaurantInput.value = review.placeQuery || review.restaurant || "";
     reviewBodyInput.value = review.body || "";
-    reviewCategoryInput.value = reviewCategory(review);
+    const category = reviewCategoryName(review);
+    reviewCategoryInput.value = category === noReviewCategory ? "" : category;
     const originalRating = isReviewRating(review.rating) && ratingOptions.querySelector(`input[value="${review.rating}"]`);
     if (originalRating) originalRating.checked = true;
   }
@@ -906,7 +966,7 @@ function setReviewView(view) {
 
 reviewViewButtons.forEach((button) => button.addEventListener("click", () => setReviewView(button.dataset.view)));
 byId("profile-my-reviews").addEventListener("click", (event) => {
-  if (isReviewPage || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  if (isReviewPage || isAuthorPage || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
   accountDialog.close();
   setReviewView("mine");
@@ -927,12 +987,17 @@ reviewForm.addEventListener("submit", async (event) => {
   const restaurant = restaurantInput.value.trim();
   const selected = selectedReviewPlace;
   const body = reviewBodyInput.value.trim();
-  const category = reviewCategory({ category: reviewCategoryInput.value });
+  const category = normalizeReviewCategory(reviewCategoryInput.value);
   const rating = Number(ratingOptions.querySelector(":checked")?.value ?? 0);
   const files = [...photoInput.files];
   error.textContent = "";
   if (!restaurant || !body) {
     error.textContent = "음식점 이름과 후기를 입력해 주세요.";
+    return;
+  }
+  if (reservedReviewCategory(category)) {
+    error.textContent = "다른 카테고리 이름을 입력해 주세요.";
+    reviewCategoryInput.focus();
     return;
   }
   if (keptPhotos.length + files.length > 3 || files.some((file) => !isSupportedPhoto(file))) {
@@ -952,7 +1017,7 @@ reviewForm.addEventListener("submit", async (event) => {
   }
   const updates = {
     body,
-    category: category === "uncategorized" ? undefined : category,
+    category: undefined,
     photos: [...keptPhotos, ...photos],
     rating: isReviewRating(rating) ? rating : undefined,
     restaurant: undefined,
@@ -974,17 +1039,19 @@ reviewForm.addEventListener("submit", async (event) => {
   let staleReview = false;
   try {
     saveChanges((state) => {
+      const registered = rememberReviewCategory(state, category);
+      const changes = { ...updates, categoryName: registered.name };
       if (!previous) {
-        const review = { id: crypto.randomUUID(), author, date: new Date().toISOString(), ...updates };
-        return { ...state, posts: [review, ...state.posts] };
+        const review = { id: crypto.randomUUID(), author, date: new Date().toISOString(), ...changes };
+        return { ...registered.state, posts: [review, ...state.posts] };
       }
       const current = state.posts.find((post) => post.id === previous.id && post.author === author);
       if (!current || JSON.stringify(current) !== JSON.stringify(previous)) {
         staleReview = true;
         throw new Error("Review changed");
       }
-      const posts = state.posts.map((post) => post === current ? { ...current, ...updates } : post);
-      return { ...state, posts };
+      const posts = state.posts.map((post) => post === current ? { ...current, ...changes } : post);
+      return { ...registered.state, posts };
     });
   } catch {
     error.textContent = staleReview
@@ -993,6 +1060,7 @@ reviewForm.addEventListener("submit", async (event) => {
     return;
   }
   reviewDialog.close();
+  document.dispatchEvent(new Event("review-categories-changed"));
   const commentDraft = previous && reviewList.querySelector(".comment-form textarea")?.value;
   if (selected) {
     showReviewPlaceName(selected.place);
@@ -1010,9 +1078,11 @@ reviewDialog.addEventListener("cancel", (event) => {
   if (reviewSubmit.disabled) event.preventDefault();
 });
 
-if (isReviewPage) {
+if (isReviewPage || isAuthorPage) {
   byId("site-hero").hidden = true;
   byId("review-page-back").hidden = false;
+}
+if (isReviewPage) {
   byId("reviews").classList.add("review-page");
   byId("review-section-head").classList.add("sr-only");
 }

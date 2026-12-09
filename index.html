@@ -12,13 +12,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..900&amp;display=swap">
   <link rel="stylesheet" href="./maplibre-gl.css">
-  <link rel="stylesheet" href="./style.css?v=review-categories">
+  <link rel="stylesheet" href="./style.css?v=custom-categories">
   <script src="./kakao-maps.js" data-kakao-maps-key="9cca2c91d44d347af6a253d596c06b08" defer></script>
   <script src="./google-maps.js?v=map-search" data-google-maps-key="AIzaSyAsbT01iz8ZkPuL5cWgd87Yfi_LML6bKAY" data-google-map-id="b03e394f5cefa157fd13182b" defer></script>
   <script src="./profile-data.js" defer></script>
-  <script src="./app.js?v=review-categories" defer></script>
+  <script src="./app.js?v=custom-categories" defer></script>
   <script src="./maplibre-gl.js" defer></script>
-  <script src="./banner-map.js?v=review-categories" defer></script>
+  <script src="./banner-map.js?v=custom-categories" defer></script>
 </head>
 <body>
   <header class="top">
@@ -51,7 +51,10 @@
             <h2 id="map-title">맛집 지도</h2>
             <span class="map-review-key" id="map-review-key" hidden>후기가 있는 가게</span>
           </div>
-          <div class="map-category-filters" id="map-category-filters" role="group" aria-label="지도 카테고리 필터" hidden></div>
+          <div class="map-category-controls" id="map-category-controls" hidden>
+            <div class="map-category-filters" id="map-category-filters" role="group" aria-label="지도 카테고리 필터"></div>
+            <button class="map-category-register" id="map-category-register" type="button" aria-haspopup="dialog">카테고리 등록</button>
+          </div>
           <div class="map-canvas">
             <div class="hero-map" id="banner-map" inert></div>
             <a class="map-fallback" id="banner-map-fallback" href="https://www.google.com/maps/search/?api=1&amp;query=문래역" target="_blank" rel="noopener">구글맵에서 문래·영등포 보기</a>
@@ -157,8 +160,9 @@
       <a class="place-detail-link" id="review-restaurant-details" target="_blank" rel="noopener" hidden>구글맵에서 사진 보기</a>
       <div class="google-place-selection" id="review-selected-place" hidden></div>
       <div class="place-results" id="review-restaurant-results" role="region" aria-label="구글맵 상점 검색 결과" hidden></div>
-      <label for="review-category">카테고리</label>
-      <select id="review-category" name="category"><option value="uncategorized">미분류</option></select>
+      <label for="review-category">카테고리 <span class="muted">선택</span></label>
+      <input id="review-category" name="category" list="review-category-options" maxlength="30" placeholder="카테고리 입력 또는 선택" autocomplete="off">
+      <datalist id="review-category-options"></datalist>
       <fieldset class="review-rating-field">
         <legend>별점 <span class="muted">선택</span></legend>
         <div class="review-rating-row">
@@ -181,6 +185,18 @@
       <button class="primary" type="submit">후기 올리기</button>
     </form>
   </dialog>
+  <dialog id="category-dialog" aria-labelledby="category-dialog-title">
+    <form id="category-register-form">
+      <div class="dialog-head">
+        <h2 id="category-dialog-title">카테고리 등록</h2>
+        <button type="button" class="close" data-close="category-dialog" aria-label="카테고리 등록 닫기">×</button>
+      </div>
+      <label for="new-category-name">카테고리 이름</label>
+      <input id="new-category-name" maxlength="30" required autocomplete="off" autofocus>
+      <p class="error" id="category-register-error" role="alert"></p>
+      <button class="primary" type="submit">등록</button>
+    </form>
+  </dialog>
   <dialog id="photo-dialog" aria-labelledby="photo-title">
     <div class="dialog-head">
       <h2 id="photo-title">후기 사진</h2>
@@ -200,7 +216,10 @@
     <article class="review">
       <div class="photos" hidden></div>
       <div class="review-detail">
-        <div class="byline"><span class="avatar mini" aria-hidden="true"></span><strong class="author"></strong><span class="date muted"></span></div>
+        <div class="byline">
+          <a class="review-author-link"><span class="avatar mini" aria-hidden="true"></span><strong class="author"></strong></a>
+          <span class="date muted"></span>
+        </div>
         <h3 class="restaurant"></h3>
         <p class="review-category" hidden></p>
         <p class="review-rating" hidden>
@@ -235,9 +254,8 @@
   <template id="comment-template">
     <li class="comment-item">
       <div class="comment-row">
-        <span class="avatar mini" aria-hidden="true"></span>
         <div class="comment-content">
-          <strong class="comment-author"></strong><span class="comment-mention" hidden></span><span class="comment-text"></span>
+          <a class="comment-profile-link"><span class="avatar mini" aria-hidden="true"></span><strong class="comment-author"></strong></a><a class="comment-mention" hidden></a><span class="comment-text"></span>
           <div class="comment-controls">
             <button class="comment-reply" type="button">답글 달기</button>
             <button class="comment-delete" type="button" hidden>댓글 삭제</button>

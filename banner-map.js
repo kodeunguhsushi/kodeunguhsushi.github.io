@@ -187,33 +187,74 @@ function closeMapReviews(restoreFocus = false) {
 document.querySelector("#map-review-close").addEventListener("click", () => closeMapReviews(true));
 
 function setupReviewCategoryFilters(pins, showPin, framePins) {
-  let active = "all";
+  let active = "";
   let ready = false;
   const buttons = new Map();
-  for (const [value, label] of [["all", "전체"], ...reviewCategories]) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent = label;
-    button.setAttribute("aria-pressed", String(value === active));
-    button.addEventListener("click", () => {
-      if (active === value) return;
-      buttons.get(active).setAttribute("aria-pressed", "false");
-      active = value;
-      button.setAttribute("aria-pressed", "true");
-      closeMapReviews();
-      searchPosition = null;
-      updateSearchMarker();
-      refresh(true);
-    });
-    buttons.set(value, button);
+  const registerDialog = document.querySelector("#category-dialog");
+  const registerForm = document.querySelector("#category-register-form");
+  const registerName = document.querySelector("#new-category-name");
+  const registerError = document.querySelector("#category-register-error");
+
+  function renderFilters() {
+    const categories = [
+      { key: "", name: "전체" },
+      ...rankedReviewCategories(),
+      { key: reviewCategoryKey(noReviewCategory), name: noReviewCategory },
+    ];
+    for (const { key, name } of categories) {
+      if (!buttons.has(key)) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = name;
+        button.addEventListener("click", () => {
+          if (active === key) return;
+          buttons.get(active).setAttribute("aria-pressed", "false");
+          active = key;
+          button.setAttribute("aria-pressed", "true");
+          closeMapReviews();
+          searchPosition = null;
+          updateSearchMarker();
+          refresh(true);
+        });
+        buttons.set(key, button);
+      }
+      const button = buttons.get(key);
+      button.setAttribute("aria-pressed", String(active === key));
+      mapCategoryFilters.append(button);
+    }
   }
-  mapCategoryFilters.replaceChildren(...buttons.values());
-  mapCategoryFilters.hidden = false;
+  renderFilters();
+  document.querySelector("#map-category-controls").hidden = false;
+  document.addEventListener("review-categories-changed", renderFilters);
+
+  document.querySelector("#map-category-register").addEventListener("click", () => {
+    registerForm.reset();
+    registerError.textContent = "";
+    registerDialog.showModal();
+  });
+  registerForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const name = normalizeReviewCategory(registerName.value);
+    if (!name || reservedReviewCategory(name)) {
+      registerError.textContent = "사용할 카테고리 이름을 입력해 주세요.";
+      registerName.focus();
+      return;
+    }
+    try {
+      saveChanges((state) => rememberReviewCategory(state, name).state);
+    } catch {
+      registerError.textContent = "카테고리를 저장하지 못했어요. 다시 시도해 주세요.";
+      return;
+    }
+    registerDialog.close();
+    renderFilters();
+    buttons.get(reviewCategoryKey(name))?.focus();
+  });
 
   function refresh(frame = false) {
     const visiblePins = [];
     for (const entry of pins.values()) {
-      const visible = active === "all" || entry.pin.dataset.categories.split(" ").includes(active);
+      const visible = !active || JSON.parse(entry.pin.dataset.categories).includes(active);
       if (entry.visible !== visible) {
         showPin(entry, visible);
         entry.visible = visible;
@@ -221,9 +262,9 @@ function setupReviewCategoryFilters(pins, showPin, framePins) {
       if (visible) visiblePins.push(entry);
     }
     mapReviewKey.hidden = visiblePins.length === 0;
-    mapCategoryStatus.hidden = active === "all" || visiblePins.length > 0;
+    mapCategoryStatus.hidden = !active || visiblePins.length > 0;
     mapCategoryStatus.textContent = mapCategoryStatus.hidden ? "" : ready
-      ? `${reviewCategories.get(active)} 카테고리에 표시할 가게가 없어요.`
+      ? `${buttons.get(active).textContent} 카테고리에 표시할 가게가 없어요.`
       : "후기 위치를 불러오는 중이에요.";
     if (frame && visiblePins.length) framePins(visiblePins);
   }
@@ -252,7 +293,7 @@ function createReviewMapPin({ id, name, provider }) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "review-map-pin review-map-pin-count";
-  button.dataset.categories = [...new Set(reviews.map(reviewCategory))].join(" ");
+  button.dataset.categories = JSON.stringify([...new Set(reviews.map((review) => reviewCategoryKey(reviewCategoryName(review))))]);
   button.title = average ? `${name} · 후기 평균 별점 ${average}점 · ${count}` : `${name} · ${count}`;
   button.setAttribute("aria-label", button.title);
   button.setAttribute("aria-controls", "map-review-panel");
@@ -277,14 +318,17 @@ function createReviewMapPin({ id, name, provider }) {
     mapReviewTitle.textContent = button.title;
     mapReviewList.replaceChildren(...reviews.map((review) => {
       const item = document.createElement("li");
+      const name = displayProfile(review.author).name;
+      const author = document.createElement("a");
+      author.className = "map-review-author";
+      author.href = reviewAuthorUrl(review.author);
+      author.textContent = name;
       const link = document.createElement("a");
+      link.className = "map-review-link";
       link.href = reviewPageUrl(review.id);
-      const author = document.createElement("strong");
-      author.textContent = displayProfile(review.author).name + "의 후기";
-      const excerpt = document.createElement("span");
-      excerpt.textContent = review.body;
-      link.append(author, excerpt);
-      item.append(link);
+      link.setAttribute("aria-label", `${name}의 후기 보기`);
+      link.textContent = review.body;
+      item.append(author, link);
       return item;
     }));
     mapReviewPanel.hidden = false;
