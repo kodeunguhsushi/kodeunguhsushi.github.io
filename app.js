@@ -200,7 +200,6 @@ function showPhoto(src) {
 function setupReviewDiscussion(card, reviewId) {
   const likeButton = card.querySelector(".review-like");
   const likeCount = card.querySelector(".like-count");
-  const heartIcon = card.querySelector(".heart-icon");
   const commentButton = card.querySelector(".comment-open");
   const commentCount = card.querySelector(".comment-count");
   const commentPanel = card.querySelector(".discussion");
@@ -219,7 +218,6 @@ function setupReviewDiscussion(card, reviewId) {
   function renderLikes() {
     const peopleWhoLiked = saved.likes?.[reviewId] || [];
     const liked = peopleWhoLiked.includes(activeAccount);
-    heartIcon.textContent = liked ? "♥︎" : "♡";
     likeCount.textContent = peopleWhoLiked.length;
     likeButton.setAttribute("aria-label", `하트 ${peopleWhoLiked.length}개`);
     likeButton.setAttribute("aria-pressed", String(liked));
