@@ -50,6 +50,10 @@ const commentTemplate = byId("comment-template");
 const reviewDialog = byId("review-dialog");
 const photoDialog = byId("photo-dialog");
 const reviewForm = byId("review-form");
+const ratingOptions = byId("review-rating-options");
+const ratingStars = byId("review-rating-stars");
+const ratingValue = byId("review-rating-value");
+const clearRating = byId("review-rating-clear");
 const restaurantInput = byId("review-restaurant");
 const restaurantSearchButton = byId("review-restaurant-search");
 const restaurantSearchStatus = byId("review-restaurant-status");
@@ -89,6 +93,36 @@ function getReviewMapPlaces(provider = "kakao") {
 function reviewPageUrl(id) {
   return `./?review=${encodeURIComponent(id)}`;
 }
+
+function isReviewRating(value) {
+  return typeof value === "number" && value >= .5 && value <= 5 && Number.isInteger(value * 2);
+}
+
+function updateRatingPicker() {
+  const rating = Number(ratingOptions.querySelector(":checked")?.value ?? 0);
+  ratingStars.style.setProperty("--rating", rating);
+  ratingValue.textContent = rating ? `${rating} / 5` : "0.5점 단위";
+  clearRating.hidden = !rating;
+}
+
+for (let rating = .5; rating <= 5; rating += .5) {
+  const label = document.createElement("label");
+  const option = document.createElement("input");
+  option.type = "radio";
+  option.name = "rating";
+  option.value = rating;
+  option.setAttribute("aria-label", `${rating}점`);
+  label.title = `${rating}점`;
+  label.append(option);
+  ratingOptions.append(label);
+}
+ratingOptions.addEventListener("change", updateRatingPicker);
+clearRating.addEventListener("click", () => {
+  const option = ratingOptions.querySelector(":checked");
+  option.focus();
+  option.checked = false;
+  updateRatingPicker();
+});
 
 function showReviewPlaceName(place) {
   const id = String(place.id);
@@ -408,6 +442,12 @@ function renderReview(review) {
     restaurant.replaceChildren(placeLink);
   }
   card.querySelector(".review-body").textContent = [review.title, review.body].filter(Boolean).join("\n\n");
+  if (isReviewRating(review.rating)) {
+    const rating = card.querySelector(".review-rating");
+    rating.querySelector(".rating-stars").style.setProperty("--rating", review.rating);
+    rating.querySelector(".rating-value").textContent = `${review.rating} / 5`;
+    rating.hidden = false;
+  }
 
   const gallery = card.querySelector(".photos");
   review.photos.forEach((src, index) => {
@@ -571,6 +611,7 @@ reviewDialog.addEventListener("close", () => {
 });
 byId("new-review").addEventListener("click", () => {
   reviewForm.reset();
+  updateRatingPicker();
   selectedReviewPlace = null;
   clearRestaurantResults();
   restaurantSearchStatus.textContent = "검색 결과에서 가게를 선택하면 후기가 지도에 표시돼요.";
@@ -635,6 +676,7 @@ reviewForm.addEventListener("submit", async (event) => {
   const restaurant = restaurantInput.value.trim();
   const selected = selectedReviewPlace;
   const body = byId("review-body").value.trim();
+  const rating = Number(ratingOptions.querySelector(":checked")?.value ?? 0);
   const files = [...photoInput.files];
   error.textContent = "";
   if (!restaurant || !body) {
@@ -662,6 +704,7 @@ reviewForm.addEventListener("submit", async (event) => {
   }
   if (!photos) return;
   const review = { id: crypto.randomUUID(), author, date: new Date().toISOString(), body, photos };
+  if (isReviewRating(rating)) review.rating = rating;
   if (selected) {
     review.placeId = selected.place.id;
     review.placeQuery = selected.query;

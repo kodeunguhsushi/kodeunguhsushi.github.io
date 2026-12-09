@@ -122,6 +122,15 @@ h2 { font-size: clamp(1.35rem, 4vw, 1.7rem); line-height: 1.24; letter-spacing: 
 .date { margin-left: auto; white-space: nowrap; }
 .review .restaurant { margin-top: 12px; font-size: clamp(1.2rem, 2.25vw, 1.55rem); font-weight: 850; line-height: 1.28; letter-spacing: -.04em; overflow-wrap: anywhere; }
 .restaurant a { color: inherit; text-underline-offset: .18em; }
+.rating-stars { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center; }
+.rating-stars span { --fill: calc(clamp(0, var(--rating, 0) - var(--star-index), 1) * 100%); width: 77%; aspect-ratio: 1; justify-self: center; background: linear-gradient(to right, #d98608 var(--fill), #d8e0eb var(--fill)); clip-path: polygon(50% 4%, 63% 34%, 97% 37%, 71% 59%, 79% 92%, 50% 74%, 21% 92%, 29% 59%, 3% 37%, 37% 34%); }
+.rating-stars span:nth-child(1) { --star-index: 0; }
+.rating-stars span:nth-child(2) { --star-index: 1; }
+.rating-stars span:nth-child(3) { --star-index: 2; }
+.rating-stars span:nth-child(4) { --star-index: 3; }
+.rating-stars span:nth-child(5) { --star-index: 4; }
+.review-rating { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--muted); font-size: .85rem; font-weight: 750; font-variant-numeric: tabular-nums; }
+.review-rating .rating-stars { width: 98px; }
 .review-body { margin-top: 7px; }
 .review-body, .comment-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .photos { display: flex; gap: 2px; }
@@ -167,6 +176,19 @@ dialog::backdrop { background: #14213577; }
 .dialog-head { margin-bottom: 10px; }
 dialog label { margin-top: 10px; }
 dialog input, dialog textarea { margin-top: 4px; }
+.review-rating-field { min-width: 0; margin: 12px 0 0; padding: 0; border: 0; }
+.review-rating-field legend { padding: 0; font-size: .9rem; font-weight: 750; }
+.review-rating-row, .review-rating-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; }
+.review-rating-summary { color: var(--muted); font-size: .85rem; font-variant-numeric: tabular-nums; }
+.rating-picker { display: grid; width: min(230px, 100%); min-height: 44px; }
+.rating-picker > * { grid-area: 1 / 1; }
+.rating-picker .rating-stars { pointer-events: none; }
+.rating-options { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); }
+.rating-options label { position: relative; margin: 0; border-radius: 5px; }
+.rating-options input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
+.rating-options label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+#review-rating-clear { padding: 3px 5px; border: 0; border-radius: 5px; background: transparent; color: var(--accent-ink); font-weight: 750; }
+#review-rating-clear:hover { text-decoration: underline; }
 .restaurant-search { display: flex; align-items: stretch; gap: 7px; margin-top: 4px; }
 .restaurant-search input { min-width: 0; margin-top: 0; }
 .restaurant-search button { flex-shrink: 0; }

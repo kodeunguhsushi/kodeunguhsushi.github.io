@@ -12,11 +12,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..900&amp;display=swap">
   <link rel="stylesheet" href="./maplibre-gl.css">
-  <link rel="stylesheet" href="./style.css?v=review-map-pins">
+  <link rel="stylesheet" href="./style.css?v=half-star-ratings">
   <script src="./kakao-maps.js" data-kakao-maps-key="9cca2c91d44d347af6a253d596c06b08" defer></script>
   <script src="./google-maps.js?v=map-search" data-google-maps-key="AIzaSyAsbT01iz8ZkPuL5cWgd87Yfi_LML6bKAY" data-google-map-id="b03e394f5cefa157fd13182b" defer></script>
   <script src="./profile-data.js" defer></script>
-  <script src="./app.js?v=review-map-pins" defer></script>
+  <script src="./app.js?v=half-star-ratings" defer></script>
   <script src="./maplibre-gl.js" defer></script>
   <script src="./banner-map.js?v=review-map-pins" defer></script>
 </head>
@@ -149,6 +149,19 @@
       <a class="place-detail-link" id="review-restaurant-details" target="_blank" rel="noopener" hidden>구글맵에서 사진 보기</a>
       <div class="google-place-selection" id="review-selected-place" hidden></div>
       <div class="place-results" id="review-restaurant-results" role="region" aria-label="구글맵 상점 검색 결과" hidden></div>
+      <fieldset class="review-rating-field">
+        <legend>별점 <span class="muted">선택</span></legend>
+        <div class="review-rating-row">
+          <div class="rating-picker">
+            <span class="rating-stars" id="review-rating-stars" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></span>
+            <div class="rating-options" id="review-rating-options"></div>
+          </div>
+          <div class="review-rating-summary">
+            <span id="review-rating-value">0.5점 단위</span>
+            <button type="button" id="review-rating-clear" aria-label="별점 지우기" hidden>지우기</button>
+          </div>
+        </div>
+      </fieldset>
       <label for="review-body">후기</label>
       <textarea id="review-body" name="body" rows="4" maxlength="1200" placeholder="먹어 본 메뉴와 다시 가고 싶은 이유를 남겨 보세요." required></textarea>
       <label for="review-images">사진 <span class="muted">선택 · 최대 3장</span></label>
@@ -170,6 +183,10 @@
       <div class="review-detail">
         <div class="byline"><span class="avatar mini" aria-hidden="true"></span><strong class="author"></strong><span class="date muted"></span></div>
         <h3 class="restaurant"></h3>
+        <p class="review-rating" hidden>
+          <span class="rating-stars" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></span>
+          <span class="sr-only">별점 </span><span class="rating-value"></span>
+        </p>
         <div class="review-actions">
           <button class="review-like" type="button" aria-label="하트 0개" aria-pressed="false"><span class="heart-icon" aria-hidden="true"></span><span class="like-count">0</span></button>
           <button class="comment-open" type="button" aria-label="댓글 달기, 댓글 0개" aria-expanded="false"><span class="comment-icon" aria-hidden="true"></span><span class="comment-count">0</span></button>
