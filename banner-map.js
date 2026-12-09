@@ -321,7 +321,10 @@ function addReviewPins(maps, map) {
 function googleStoredLocation(id) {
   return new Promise((resolve) => {
     const details = googlePlaceDetails(id, ["name", "attribution"]);
-    details.hidden = true;
+    // Places UI Kit needs a rendered box before it resolves the place.
+    details.classList.add("review-place-lookup");
+    details.setAttribute("aria-hidden", "true");
+    details.inert = true;
     const timeout = setTimeout(() => finish(null), 6500);
     function finish(location) {
       clearTimeout(timeout);
@@ -330,7 +333,7 @@ function googleStoredLocation(id) {
     }
     details.addEventListener("gmp-load", () => finish(details.place?.location), { once: true });
     details.addEventListener("gmp-error", () => finish(null), { once: true });
-    bannerMapContainer.parentElement.append(details);
+    document.body.append(details);
   });
 }
 
