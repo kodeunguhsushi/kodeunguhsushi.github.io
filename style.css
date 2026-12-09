@@ -74,8 +74,11 @@ button:disabled { cursor: progress; opacity: .65; }
 .review-map-pin { position: relative; display: inline-flex; align-items: center; min-height: 34px; padding: 3px 11px; border: 2px solid var(--panel); border-radius: 8px; background: var(--ink); color: var(--panel); box-shadow: 0 2px 6px #19314e40; font-size: .875rem; font-weight: 800; text-decoration: none; white-space: nowrap; }
 .review-map-pin::after { content: ""; position: absolute; bottom: -5px; left: calc(50% - 4px); width: 8px; height: 8px; transform: rotate(45deg); border: solid #fff; border-width: 0 2px 2px 0; background: inherit; }
 .review-map-pin:hover { background: var(--accent-ink); }
-.review-map-pin-count { justify-content: center; min-width: 40px; padding-inline: 8px; background: var(--review-pin); font-variant-numeric: tabular-nums; pointer-events: auto; }
+.review-map-pin-count { gap: 6px; max-width: min(200px, 56vw); padding-inline: 8px; background: var(--review-pin); font-variant-numeric: tabular-nums; pointer-events: auto; }
 .review-map-pin-count:hover, .review-map-pin-count[aria-expanded="true"] { background: #5c279f; }
+.review-map-pin-name { overflow: hidden; font-size: .82rem; text-overflow: ellipsis; }
+.review-map-pin-summary { flex: none; padding: 1px 4px; border-radius: 4px; background: #ffffff24; font-size: .73rem; }
+.review-map-pin-summary.has-rating { color: #fff0b5; }
 .map-review-panel { padding: 9px 14px 12px; border-top: 1px solid var(--rule); }
 .map-review-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .map-review-heading h3 { font-size: .95rem; overflow-wrap: anywhere; }

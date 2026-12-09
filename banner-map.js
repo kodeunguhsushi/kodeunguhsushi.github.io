@@ -192,14 +192,29 @@ function createReviewMapPin({ id, name, provider }) {
   const reviews = getReviewMapPlaces(provider).get(id)?.reviews;
   if (!reviews?.length) return null;
 
+  const ratings = reviews.map((review) => review.rating).filter(isReviewRating);
+  const average = ratings.length
+    ? (ratings.reduce((total, rating) => total + rating, 0) / ratings.length).toLocaleString("ko-KR", {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    })
+    : null;
+  const count = `후기 ${reviews.length}개`;
   const button = document.createElement("button");
   button.type = "button";
   button.className = "review-map-pin review-map-pin-count";
-  button.textContent = reviews.length;
-  button.title = `${name} · 후기 ${reviews.length}개`;
+  button.title = average ? `${name} · 후기 평균 별점 ${average}점 · ${count}` : `${name} · ${count}`;
   button.setAttribute("aria-label", button.title);
   button.setAttribute("aria-controls", "map-review-panel");
   button.setAttribute("aria-expanded", "false");
+  const pinName = document.createElement("span");
+  pinName.className = "review-map-pin-name";
+  pinName.textContent = name;
+  const summary = document.createElement("span");
+  summary.className = "review-map-pin-summary";
+  summary.classList.toggle("has-rating", Boolean(average));
+  summary.textContent = average ? `★ ${average}` : count;
+  button.append(pinName, summary);
   button.addEventListener("click", (event) => {
     event.stopPropagation();
     if (selectedReviewPin === button) {
