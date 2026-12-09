@@ -3,6 +3,20 @@ const people = {
   sol: { name: "노을", initial: "노", color: "solar" },
   crew: { name: "리뷰 운영진", initial: "운", color: "staff" },
 };
+const reviewCategories = new Map([
+  ["chicken", "치킨"],
+  ["japanese", "일식"],
+  ["korean-table", "한정식"],
+  ["korean", "한식"],
+  ["chinese", "중식"],
+  ["western", "양식"],
+  ["street-food", "분식"],
+  ["barbecue", "고기구이"],
+  ["cafe", "카페·디저트"],
+  ["pub", "주점"],
+  ["other", "기타"],
+  ["uncategorized", "미분류"],
+]);
 
 const catalog = [
   {
@@ -52,6 +66,7 @@ const photoDialog = byId("photo-dialog");
 const deleteDialog = byId("delete-dialog");
 const reviewForm = byId("review-form");
 const reviewBodyInput = byId("review-body");
+const reviewCategoryInput = byId("review-category");
 const reviewSubmit = reviewForm.querySelector("[type=submit]");
 const reviewClose = reviewForm.querySelector("[data-close]");
 const ratingOptions = byId("review-rating-options");
@@ -103,6 +118,14 @@ function reviewPageUrl(id) {
 
 function isReviewRating(value) {
   return typeof value === "number" && value >= .5 && value <= 5 && Number.isInteger(value * 2);
+}
+
+function reviewCategory(review) {
+  return reviewCategories.has(review.category) ? review.category : "uncategorized";
+}
+
+for (const [value, label] of reviewCategories) {
+  if (value !== "uncategorized") reviewCategoryInput.add(new Option(label, value));
 }
 
 function updateRatingPicker() {
@@ -585,6 +608,12 @@ function renderReview(review) {
     updateReviewPlaceLink(placeLink, restaurantName);
     restaurant.replaceChildren(placeLink);
   }
+  const category = reviewCategory(review);
+  if (category !== "uncategorized") {
+    const badge = card.querySelector(".review-category");
+    badge.textContent = reviewCategories.get(category);
+    badge.hidden = false;
+  }
   card.querySelector(".review-body").textContent = [review.title, review.body].filter(Boolean).join("\n\n");
   if (isReviewRating(review.rating)) {
     const rating = card.querySelector(".review-rating");
@@ -802,6 +831,7 @@ function openReviewForm(review = null) {
   if (review) {
     restaurantInput.value = review.placeQuery || review.restaurant || "";
     reviewBodyInput.value = review.body || "";
+    reviewCategoryInput.value = reviewCategory(review);
     const originalRating = isReviewRating(review.rating) && ratingOptions.querySelector(`input[value="${review.rating}"]`);
     if (originalRating) originalRating.checked = true;
   }
@@ -897,6 +927,7 @@ reviewForm.addEventListener("submit", async (event) => {
   const restaurant = restaurantInput.value.trim();
   const selected = selectedReviewPlace;
   const body = reviewBodyInput.value.trim();
+  const category = reviewCategory({ category: reviewCategoryInput.value });
   const rating = Number(ratingOptions.querySelector(":checked")?.value ?? 0);
   const files = [...photoInput.files];
   error.textContent = "";
@@ -921,6 +952,7 @@ reviewForm.addEventListener("submit", async (event) => {
   }
   const updates = {
     body,
+    category: category === "uncategorized" ? undefined : category,
     photos: [...keptPhotos, ...photos],
     rating: isReviewRating(rating) ? rating : undefined,
     restaurant: undefined,

@@ -54,6 +54,12 @@ button:disabled { cursor: progress; opacity: .65; }
 .map-heading h2 { font-size: 1rem; }
 .map-review-key { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: .78rem; font-weight: 700; }
 .map-review-key::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--review-pin); }
+.map-category-filters { display: flex; gap: 6px; overflow-x: auto; padding: 8px 12px; border-bottom: 1px solid var(--rule); scrollbar-width: thin; }
+.map-category-filters button { flex: none; min-height: 36px; padding: 4px 11px; border: 1px solid var(--rule); border-radius: 999px; background: var(--panel); color: var(--muted); font-size: .82rem; font-weight: 750; }
+.map-category-filters button:hover { background: var(--accent-light); }
+.map-category-filters button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--panel); }
+.map-category-filters button:focus-visible { outline-offset: -2px; }
+.map-category-status { padding: 8px 14px; border-top: 1px solid var(--rule); color: var(--muted); font-size: .85rem; }
 .map-canvas { position: relative; flex: 1; min-height: clamp(350px, 34vw, 420px); background: #e6edf5; }
 .hero-map { position: absolute; inset: 0; isolation: isolate; }
 .review-place-lookup { position: fixed; inset: 0 auto auto 0; width: min(290px, 100vw); opacity: 0; pointer-events: none; }
@@ -131,6 +137,7 @@ h2 { font-size: clamp(1.35rem, 4vw, 1.7rem); line-height: 1.24; letter-spacing: 
 .date { margin-left: auto; white-space: nowrap; }
 .review .restaurant { margin-top: 12px; font-size: clamp(1.2rem, 2.25vw, 1.55rem); font-weight: 850; line-height: 1.28; letter-spacing: -.04em; overflow-wrap: anywhere; }
 .restaurant a { color: inherit; text-underline-offset: .18em; }
+.review-category { width: fit-content; margin-top: 6px; padding: 1px 7px; border-radius: 5px; background: var(--accent-light); color: var(--accent-ink); font-size: .78rem; font-weight: 750; }
 .rating-stars { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center; }
 .rating-stars span { --fill: calc(clamp(0, var(--rating, 0) - var(--star-index), 1) * 100%); width: 77%; aspect-ratio: 1; justify-self: center; background: linear-gradient(to right, #d98608 var(--fill), #d8e0eb var(--fill)); clip-path: polygon(50% 4%, 63% 34%, 97% 37%, 71% 59%, 79% 92%, 50% 74%, 21% 92%, 29% 59%, 3% 37%, 37% 34%); }
 .rating-stars span:nth-child(1) { --star-index: 0; }
@@ -200,6 +207,7 @@ dialog::backdrop { background: #14213577; }
 .dialog-head { margin-bottom: 10px; }
 dialog label { margin-top: 10px; }
 dialog input, dialog textarea { margin-top: 4px; }
+#review-category { width: 100%; min-height: 44px; margin-top: 4px; padding: 7px 10px; border: 1px solid var(--field); border-radius: 8px; background: var(--panel); color: var(--ink); font: inherit; }
 .review-rating-field { min-width: 0; margin: 12px 0 0; padding: 0; border: 0; }
 .review-rating-field legend { padding: 0; font-size: .9rem; font-weight: 750; }
 .review-rating-row, .review-rating-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; }

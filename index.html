@@ -12,13 +12,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..900&amp;display=swap">
   <link rel="stylesheet" href="./maplibre-gl.css">
-  <link rel="stylesheet" href="./style.css?v=review-pin-rating">
+  <link rel="stylesheet" href="./style.css?v=review-categories">
   <script src="./kakao-maps.js" data-kakao-maps-key="9cca2c91d44d347af6a253d596c06b08" defer></script>
   <script src="./google-maps.js?v=map-search" data-google-maps-key="AIzaSyAsbT01iz8ZkPuL5cWgd87Yfi_LML6bKAY" data-google-map-id="b03e394f5cefa157fd13182b" defer></script>
   <script src="./profile-data.js" defer></script>
-  <script src="./app.js?v=profile-activity" defer></script>
+  <script src="./app.js?v=review-categories" defer></script>
   <script src="./maplibre-gl.js" defer></script>
-  <script src="./banner-map.js?v=review-pin-rating" defer></script>
+  <script src="./banner-map.js?v=review-categories" defer></script>
 </head>
 <body>
   <header class="top">
@@ -51,11 +51,13 @@
             <h2 id="map-title">맛집 지도</h2>
             <span class="map-review-key" id="map-review-key" hidden>후기가 있는 가게</span>
           </div>
+          <div class="map-category-filters" id="map-category-filters" role="group" aria-label="지도 카테고리 필터" hidden></div>
           <div class="map-canvas">
             <div class="hero-map" id="banner-map" inert></div>
             <a class="map-fallback" id="banner-map-fallback" href="https://www.google.com/maps/search/?api=1&amp;query=문래역" target="_blank" rel="noopener">구글맵에서 문래·영등포 보기</a>
             <button type="button" id="locate-me" aria-label="내 위치 활성화" title="내 위치 활성화" hidden><span class="locate-icon" aria-hidden="true"></span></button>
           </div>
+          <p class="map-category-status" id="map-category-status" role="status" hidden></p>
           <div class="map-location-feedback">
             <p id="location-status" role="status"></p>
             <button type="button" id="pick-location" hidden>지도에서 직접 선택</button>
@@ -155,6 +157,8 @@
       <a class="place-detail-link" id="review-restaurant-details" target="_blank" rel="noopener" hidden>구글맵에서 사진 보기</a>
       <div class="google-place-selection" id="review-selected-place" hidden></div>
       <div class="place-results" id="review-restaurant-results" role="region" aria-label="구글맵 상점 검색 결과" hidden></div>
+      <label for="review-category">카테고리</label>
+      <select id="review-category" name="category"><option value="uncategorized">미분류</option></select>
       <fieldset class="review-rating-field">
         <legend>별점 <span class="muted">선택</span></legend>
         <div class="review-rating-row">
@@ -198,6 +202,7 @@
       <div class="review-detail">
         <div class="byline"><span class="avatar mini" aria-hidden="true"></span><strong class="author"></strong><span class="date muted"></span></div>
         <h3 class="restaurant"></h3>
+        <p class="review-category" hidden></p>
         <p class="review-rating" hidden>
           <span class="rating-stars" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></span>
           <span class="sr-only">별점 </span><span class="rating-value"></span>

@@ -173,6 +173,8 @@ const mapReviewPanel = document.querySelector("#map-review-panel");
 const mapReviewTitle = document.querySelector("#map-review-title");
 const mapReviewList = document.querySelector("#map-review-list");
 const mapReviewKey = document.querySelector("#map-review-key");
+const mapCategoryFilters = document.querySelector("#map-category-filters");
+const mapCategoryStatus = document.querySelector("#map-category-status");
 let selectedReviewPin = null;
 
 function closeMapReviews(restoreFocus = false) {
@@ -184,8 +186,55 @@ function closeMapReviews(restoreFocus = false) {
 
 document.querySelector("#map-review-close").addEventListener("click", () => closeMapReviews(true));
 
-function updateMapReviewKey(pins) {
-  mapReviewKey.hidden = pins.size === 0;
+function setupReviewCategoryFilters(pins, showPin, framePins) {
+  let active = "all";
+  let ready = false;
+  const buttons = new Map();
+  for (const [value, label] of [["all", "전체"], ...reviewCategories]) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = label;
+    button.setAttribute("aria-pressed", String(value === active));
+    button.addEventListener("click", () => {
+      if (active === value) return;
+      buttons.get(active).setAttribute("aria-pressed", "false");
+      active = value;
+      button.setAttribute("aria-pressed", "true");
+      closeMapReviews();
+      searchPosition = null;
+      updateSearchMarker();
+      refresh(true);
+    });
+    buttons.set(value, button);
+  }
+  mapCategoryFilters.replaceChildren(...buttons.values());
+  mapCategoryFilters.hidden = false;
+
+  function refresh(frame = false) {
+    const visiblePins = [];
+    for (const entry of pins.values()) {
+      const visible = active === "all" || entry.pin.dataset.categories.split(" ").includes(active);
+      if (entry.visible !== visible) {
+        showPin(entry, visible);
+        entry.visible = visible;
+      }
+      if (visible) visiblePins.push(entry);
+    }
+    mapReviewKey.hidden = visiblePins.length === 0;
+    mapCategoryStatus.hidden = active === "all" || visiblePins.length > 0;
+    mapCategoryStatus.textContent = mapCategoryStatus.hidden ? "" : ready
+      ? `${reviewCategories.get(active)} 카테고리에 표시할 가게가 없어요.`
+      : "후기 위치를 불러오는 중이에요.";
+    if (frame && visiblePins.length) framePins(visiblePins);
+  }
+
+  return {
+    refresh,
+    finish(frame) {
+      ready = true;
+      refresh(frame);
+    },
+  };
 }
 
 function createReviewMapPin({ id, name, provider }) {
@@ -203,6 +252,7 @@ function createReviewMapPin({ id, name, provider }) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "review-map-pin review-map-pin-count";
+  button.dataset.categories = [...new Set(reviews.map(reviewCategory))].join(" ");
   button.title = average ? `${name} · 후기 평균 별점 ${average}점 · ${count}` : `${name} · ${count}`;
   button.setAttribute("aria-label", button.title);
   button.setAttribute("aria-controls", "map-review-panel");
@@ -276,6 +326,20 @@ function addReviewPins(maps, map) {
   const pins = new Map();
   const locations = getReviewMapPlaces();
   let centeredOnNewReview = false;
+  const filters = setupReviewCategoryFilters(
+    pins,
+    ({ overlay }, visible) => overlay.setMap(visible ? map : null),
+    (visible) => {
+      if (visible.length === 1) {
+        map.setLevel(Math.min(map.getLevel(), 5));
+        map.setCenter(visible[0].position);
+        return;
+      }
+      const bounds = new maps.LatLngBounds();
+      for (const { position } of visible) bounds.extend(position);
+      map.setBounds(bounds);
+    },
+  );
 
   function updatePin(id, name, position) {
     const previous = pins.get(id);
@@ -285,13 +349,13 @@ function addReviewPins(maps, map) {
       previous.overlay.setContent(pin);
       pins.set(id, { ...previous, pin });
     } else if (pin) {
-      const overlay = new maps.CustomOverlay({ map, position, content: pin, clickable: true, yAnchor: 1, zIndex: 3 });
+      const overlay = new maps.CustomOverlay({ position, content: pin, clickable: true, yAnchor: 1, zIndex: 3 });
       pins.set(id, { overlay, position, pin });
     } else if (previous) {
       previous.overlay.setMap(null);
       pins.delete(id);
     }
-    updateMapReviewKey(pins);
+    filters.refresh();
     return pin;
   }
 
@@ -311,7 +375,7 @@ function addReviewPins(maps, map) {
   document.addEventListener("review-place-posted", ({ detail }) => {
     if (detail.provider === "google") return;
     const position = pinPlace(detail);
-    if (!position) return;
+    if (!position || !pins.get(String(detail.id))?.visible) return;
     centeredOnNewReview = true;
     map.setLevel(Math.min(map.getLevel(), 5));
     map.setCenter(position);
@@ -321,16 +385,7 @@ function addReviewPins(maps, map) {
     const result = await findReviewPlace(places, maps.services.Status, place);
     if (result) pinPlace(result);
   });
-  Promise.all(initialPins).then(() => {
-    if (centeredOnNewReview || !pins.size) return;
-    if (pins.size === 1) {
-      map.setCenter(pins.values().next().value.position);
-      return;
-    }
-    const bounds = new maps.LatLngBounds();
-    for (const { position } of pins.values()) bounds.extend(position);
-    map.setBounds(bounds);
-  });
+  Promise.allSettled(initialPins).then(() => filters.finish(!centeredOnNewReview));
 }
 
 function googleStoredLocation(id) {
@@ -352,9 +407,23 @@ function googleStoredLocation(id) {
   });
 }
 
-async function googleReviewPins(maps, map, AdvancedMarkerElement) {
+async function googleReviewPins(maps, map, AdvancedMarkerElement, LatLngBounds) {
   const markers = new Map();
   let centeredOnNewReview = false;
+  const filters = setupReviewCategoryFilters(
+    markers,
+    ({ marker }, visible) => { marker.map = visible ? map : null; },
+    (visible) => {
+      if (visible.length === 1) {
+        map.setZoom(Math.max(map.getZoom(), 14));
+        map.setCenter(visible[0].marker.position);
+        return;
+      }
+      const bounds = new LatLngBounds();
+      for (const { marker } of visible) bounds.extend(marker.position);
+      map.fitBounds(bounds, 48);
+    },
+  );
 
   function addPin({ id, name, position, provider }) {
     const markerId = provider + ":" + id;
@@ -366,15 +435,17 @@ async function googleReviewPins(maps, map, AdvancedMarkerElement) {
       if (previous) {
         previous.marker.map = null;
         markers.delete(markerId);
-        updateMapReviewKey(markers);
+        filters.refresh();
       }
       return;
     }
-    const marker = previous?.marker || new AdvancedMarkerElement({ map, position, zIndex: 5 });
+    const marker = previous?.marker || new AdvancedMarkerElement({ position, zIndex: 5 });
     marker.position = position;
     marker.replaceChildren(pin);
-    markers.set(markerId, { marker, pin });
-    updateMapReviewKey(markers);
+    const entry = { ...previous, marker, pin };
+    markers.set(markerId, entry);
+    filters.refresh();
+    return entry.visible;
   }
 
   document.addEventListener("review-place-posted", async ({ detail: place }) => {
@@ -383,7 +454,7 @@ async function googleReviewPins(maps, map, AdvancedMarkerElement) {
     if (!position) return;
     closeMapReviews();
     if (!getReviewMapPlaces("google").has(String(place.id))) return;
-    addPin({ id: String(place.id), name: place.place_name, position, provider: "google" });
+    if (!addPin({ id: String(place.id), name: place.place_name, position, provider: "google" })) return;
     centeredOnNewReview = true;
     map.setZoom(Math.max(map.getZoom(), 15));
     map.setCenter(position);
@@ -408,20 +479,11 @@ async function googleReviewPins(maps, map, AdvancedMarkerElement) {
     if (!markers.has("google:" + id)) addPin({ id, name: query, position, provider: "google" });
   })));
   await Promise.allSettled([legacyLoad, googleLoad]);
-  if (centeredOnNewReview || searchPosition || !markers.size) return;
-  if (markers.size === 1) {
-    map.setCenter(markers.values().next().value.marker.position);
-    return;
-  }
-  const { LatLngBounds } = await maps.importLibrary("core");
-  if (centeredOnNewReview || searchPosition) return;
-  const bounds = new LatLngBounds();
-  for (const { marker } of markers.values()) bounds.extend(marker.position);
-  map.fitBounds(bounds, 48);
+  filters.finish(!centeredOnNewReview && !searchPosition);
 }
 
 async function startGoogleMap(maps) {
-  const [{ Map: GoogleMap }, { AdvancedMarkerElement, PinElement }, { ControlPosition }] = await Promise.all([
+  const [{ Map: GoogleMap }, { AdvancedMarkerElement, PinElement }, { ControlPosition, LatLngBounds }] = await Promise.all([
     maps.importLibrary("maps"), maps.importLibrary("marker"), maps.importLibrary("core"),
   ]);
   const map = new GoogleMap(bannerMapContainer, {
@@ -479,7 +541,7 @@ async function startGoogleMap(maps) {
   });
   revealMap("google");
   updateSearchMarker();
-  googleReviewPins(maps, map, AdvancedMarkerElement).catch(() => {});
+  googleReviewPins(maps, map, AdvancedMarkerElement, LatLngBounds).catch(() => {});
 }
 
 function startKakaoMap(maps) {
