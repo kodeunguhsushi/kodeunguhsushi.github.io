@@ -12,13 +12,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..900&amp;display=swap">
   <link rel="stylesheet" href="./maplibre-gl.css">
-  <link rel="stylesheet" href="./style.css?v=map-rating-star">
+  <link rel="stylesheet" href="./style.css?v=search-to-review">
   <script src="./kakao-maps.js" data-kakao-maps-key="9cca2c91d44d347af6a253d596c06b08" defer></script>
   <script src="./google-maps.js?v=map-search" data-google-maps-key="AIzaSyAsbT01iz8ZkPuL5cWgd87Yfi_LML6bKAY" data-google-map-id="b03e394f5cefa157fd13182b" defer></script>
   <script src="./profile-data.js" defer></script>
-  <script src="./app.js?v=author-profile" defer></script>
+  <script src="./app.js?v=search-to-review" defer></script>
   <script src="./maplibre-gl.js" defer></script>
-  <script src="./banner-map.js?v=map-rating-star" defer></script>
+  <script src="./banner-map.js?v=search-to-review" defer></script>
 </head>
 <body>
   <header class="top">
@@ -45,6 +45,13 @@
         <section class="map-search-panel" id="map-search-panel" aria-label="지도 맛집 검색 결과" hidden>
           <p id="map-place-status" class="place-search-status" role="status"></p>
           <div id="map-place-results" class="map-place-results" tabindex="-1" hidden></div>
+          <div class="map-search-selection" id="map-search-selection" hidden>
+            <div>
+              <h2 id="map-selected-name"></h2>
+              <p id="map-selected-address" hidden></p>
+            </div>
+            <button type="button" class="primary" id="map-write-review" aria-describedby="map-selected-name" aria-haspopup="dialog">후기 작성</button>
+          </div>
         </section>
         <section class="hero-map-panel" aria-labelledby="map-title">
           <div class="map-heading">
@@ -161,7 +168,7 @@
   <dialog id="review-dialog" aria-labelledby="writer-title">
     <form id="review-form">
       <div class="dialog-head">
-        <h2 id="writer-title">후기 작성</h2>
+        <h2 id="writer-title" tabindex="-1">후기 작성</h2>
         <button type="button" class="close" data-close="review-dialog" aria-label="후기 작성 닫기">×</button>
       </div>
       <label for="review-restaurant">음식점 이름</label>

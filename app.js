@@ -51,6 +51,7 @@ const reviewAuthorId = pageUrl.searchParams.get("author");
 const isAuthorPage = !isReviewPage && reviewAuthorId !== null;
 let reviewView = pageUrl.searchParams.get("view") === "mine" ? "mine" : "all";
 let reviewLoginRequest = null;
+const mapReviewSignupKey = "godeungeo-map-review-signup";
 const openCommentForms = new Set();
 const replyTargets = new Map();
 
@@ -273,6 +274,17 @@ function clearRestaurantResults() {
   restaurantSelection.replaceChildren();
 }
 
+function setGoogleReviewPlace(id, location, name) {
+  selectedReviewPlace = {
+    query: name,
+    place: { id, location, place_name: name, provider: "google" },
+  };
+  clearRestaurantResults();
+  restaurantSearchStatus.textContent = editingReview
+    ? "저장하면 선택한 가게가 지도에 표시돼요."
+    : "후기를 올리면 지도에 표시돼요.";
+}
+
 function orientRestaurantResults() {
   const search = restaurantResults.firstElementChild;
   const width = restaurantResults.clientWidth;
@@ -307,12 +319,7 @@ async function searchRestaurants() {
     });
     search.addEventListener("gmp-select", ({ place }) => {
       if (version !== restaurantSearchVersion || !place?.id) return;
-      selectedReviewPlace = {
-        query,
-        place: { id: place.id, location: place.location, place_name: query, provider: "google" },
-      };
-      clearRestaurantResults();
-      restaurantSearchStatus.textContent = editingReview ? "저장하면 선택한 가게가 지도에 표시돼요." : "후기를 올리면 지도에 표시돼요.";
+      setGoogleReviewPlace(place.id, place.location, query);
       restaurantDetailLink.href = googlePlaceUrl(place.id, query);
       restaurantDetailLink.hidden = false;
       restaurantSelection.append(googlePlaceDetails(place.id, ["name", "address", "media", "rating", "attribution"]));
@@ -938,7 +945,7 @@ function renderReviewPhotoPreviews() {
   }));
 }
 
-function openReviewForm(review = null) {
+function openReviewForm(review = null, place = null) {
   reviewForm.reset();
   showReviewCategoryOptions(review ? reviewCategoryName(review) : noReviewCategory);
   editingReview = review ? { review, photos: [...review.photos] } : null;
@@ -956,11 +963,20 @@ function openReviewForm(review = null) {
   restaurantSearchStatus.textContent = review?.placeId
     ? "가게를 바꾸려면 검색 결과에서 새 가게를 선택해 주세요."
     : "검색 결과에서 가게를 선택하면 후기가 지도에 표시돼요.";
+  if (place) {
+    restaurantInput.value = place.name;
+    setGoogleReviewPlace(place.id, place.location, place.name);
+  }
   updateRatingPicker();
   renderReviewPhotoPreviews();
   byId("review-error").textContent = "";
   reviewDialog.showModal();
-  (review ? reviewBodyInput : restaurantInput).focus();
+  (place ? byId("writer-title") : review ? reviewBodyInput : restaurantInput).focus();
+}
+
+function startMapReview(place) {
+  if (activeAccount) openReviewForm(null, place);
+  else openAccountDialog({ place });
 }
 
 byId("new-review").addEventListener("click", () => openReviewForm());
@@ -984,7 +1000,10 @@ function openAccountDialog(request = null) {
 
 function renderLoginOptions() {
   const accounts = [...Object.keys(saved.members || {}), ...Object.keys(people)];
-  accountList.replaceChildren(...accounts.map((account) => {
+  const availableAccounts = reviewLoginRequest?.place
+    ? accounts.filter((account) => account !== "crew")
+    : accounts;
+  accountList.replaceChildren(...availableAccounts.map((account) => {
     const option = accountOptionTemplate.content.firstElementChild.cloneNode(true);
     const profile = displayProfile(account);
     avatar(option.querySelector(".avatar"), profile, "mini");
@@ -1002,12 +1021,24 @@ function selectAccount(account) {
   storeSignIn(account);
   accountDialog.close();
   render();
+  if (account && request?.place) {
+    openReviewForm(null, request.place);
+    return;
+  }
   const target = account && request && byId(`review-${request.reviewId}`)?.querySelector(request.target);
   (target || accountTrigger).focus();
 }
 
 accountTrigger.addEventListener("click", () => openAccountDialog());
 signOut.addEventListener("click", () => selectAccount(null));
+byId("account-login-view").querySelector(".join-link").addEventListener("click", () => {
+  if (!reviewLoginRequest?.place) return;
+  try {
+    sessionStorage.setItem(mapReviewSignupKey, JSON.stringify(reviewLoginRequest.place));
+  } catch {
+    // Signup can continue when session storage is unavailable.
+  }
+});
 
 function setReviewView(view) {
   reviewView = view;
@@ -1150,6 +1181,17 @@ if (isReviewPage) {
   byId("review-section-head").classList.add("sr-only");
 }
 render();
+
+if (!isReviewPage && !isAuthorPage) {
+  let place;
+  try {
+    place = JSON.parse(sessionStorage.getItem(mapReviewSignupKey));
+    sessionStorage.removeItem(mapReviewSignupKey);
+  } catch {
+    // There is no resumable search when session storage is unavailable.
+  }
+  if (activeAccount && activeAccount !== "crew" && place?.id && place.name) openReviewForm(null, place);
+}
 
 window.addEventListener("pageshow", ({ persisted }) => {
   if (persisted && JSON.stringify(saved) !== JSON.stringify(readSaved())) window.location.reload();

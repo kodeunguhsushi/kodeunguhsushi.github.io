@@ -107,9 +107,35 @@ function addMapRestaurantSearch() {
   const panel = document.querySelector("#map-search-panel");
   const results = document.querySelector("#map-place-results");
   const status = document.querySelector("#map-place-status");
+  const selection = document.querySelector("#map-search-selection");
+  const selectedName = document.querySelector("#map-selected-name");
+  const selectedAddress = document.querySelector("#map-selected-address");
+  const writeReview = document.querySelector("#map-write-review");
   const announcement = document.querySelector("#announcement");
   const narrow = window.matchMedia("(max-width: 430px)");
   let searchVersion = 0;
+  let selectedPlace = null;
+
+  function selectPlace(place, query, focusAction = false) {
+    if (!place?.id) return;
+    const name = place.displayName?.trim() || query;
+    selectedPlace = { id: place.id, name, location: place.location };
+    selectedName.textContent = name;
+    selectedAddress.textContent = place.formattedAddress || "";
+    selectedAddress.hidden = !place.formattedAddress;
+    selection.hidden = false;
+    searchPosition = place.location;
+    updateSearchMarker();
+    if (focusAction) writeReview.focus();
+  }
+
+  writeReview.addEventListener("click", () => {
+    if (activeAccount === "crew") {
+      status.textContent = "후기를 작성하려면 참가자 프로필로 로그인해 주세요.";
+    } else if (selectedPlace) {
+      startMapReview(selectedPlace);
+    }
+  });
 
   function orientResults(search) {
     search.setAttribute("orientation", narrow.matches ? "horizontal" : "vertical");
@@ -127,6 +153,8 @@ function addMapRestaurantSearch() {
     panel.hidden = false;
     results.hidden = true;
     results.replaceChildren();
+    selectedPlace = null;
+    selection.hidden = true;
     status.textContent = "맛집을 검색하고 있어요.";
     announcement.textContent = "";
     searchPosition = null;
@@ -145,8 +173,7 @@ function addMapRestaurantSearch() {
           : "검색 결과가 없어요. 지역이나 상호명을 바꿔 검색해 보세요.";
         results.hidden = !count;
         if (count === 1) {
-          searchPosition = places[0].location;
-          updateSearchMarker();
+          selectPlace(places[0], query);
         } else if (count && form.contains(document.activeElement)) {
           results.focus();
         }
@@ -154,12 +181,13 @@ function addMapRestaurantSearch() {
       search.addEventListener("gmp-error", () => {
         if (version !== searchVersion) return;
         results.hidden = true;
+        selectedPlace = null;
+        selection.hidden = true;
         status.textContent = unavailable;
       });
       search.addEventListener("gmp-select", ({ place }) => {
-        if (version !== searchVersion || !place?.location) return;
-        searchPosition = place.location;
-        updateSearchMarker();
+        if (version !== searchVersion) return;
+        selectPlace(place, query, true);
       });
       results.hidden = false;
       results.append(search);

@@ -252,6 +252,9 @@ dialog input, dialog textarea { margin-top: 4px; }
 .map-search-panel .place-search-status { margin: 2px 4px 8px; font-weight: 650; }
 .map-search-panel .place-search-status:empty { display: none; }
 .map-place-results { max-height: 15rem; overflow: auto; border-radius: 9px; }
+.map-search-selection { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 8px; padding: 10px 12px; border-radius: 8px; background: var(--accent-light); }
+.map-search-selection h2 { font-size: .95rem; overflow-wrap: anywhere; }
+.map-search-selection p { color: var(--muted); font-size: .82rem; overflow-wrap: anywhere; }
 .google-place-selection { margin: 6px 0; }
 .map-place-results gmp-place-search, .place-results gmp-place-search, .google-place-selection gmp-place-details-compact {
   color-scheme: light;
@@ -299,7 +302,8 @@ dialog input, dialog textarea { margin-top: 4px; }
   .hero-copy, .hero-layout:has(.map-search-panel:not([hidden])) .hero-copy { grid-row: 1; }
   .hero-map-panel { grid-column: 1; grid-row: 2; }
   .map-canvas { min-height: clamp(246px, 46vw, 355px); }
-  .map-search-panel { grid-row: 3; margin-top: 0; }
+  .map-search-panel { grid-row: 2; margin-top: 0; }
+  .hero-layout:has(.map-search-panel:not([hidden])) .hero-map-panel { grid-row: 3; }
   .map-search { margin-top: 18px; }
 }
 @media (max-width: 740px) {
