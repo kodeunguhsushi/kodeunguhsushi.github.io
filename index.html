@@ -12,11 +12,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..900&amp;display=swap">
   <link rel="stylesheet" href="./maplibre-gl.css">
-  <link rel="stylesheet" href="./style.css?v=category-menu">
+  <link rel="stylesheet" href="./style.css?v=author-profile">
   <script src="./kakao-maps.js" data-kakao-maps-key="9cca2c91d44d347af6a253d596c06b08" defer></script>
   <script src="./google-maps.js?v=map-search" data-google-maps-key="AIzaSyAsbT01iz8ZkPuL5cWgd87Yfi_LML6bKAY" data-google-map-id="b03e394f5cefa157fd13182b" defer></script>
   <script src="./profile-data.js" defer></script>
-  <script src="./app.js?v=category-menu" defer></script>
+  <script src="./app.js?v=author-profile" defer></script>
   <script src="./maplibre-gl.js" defer></script>
   <script src="./banner-map.js?v=category-menu" defer></script>
 </head>
@@ -77,6 +77,20 @@
     <div class="frame review-area">
       <a class="review-page-back" id="review-page-back" href="./#reviews-title" hidden>← 전체 후기</a>
       <p class="sample-note">체험용 예시입니다. 후기, 사진, 하트와 댓글은 이 브라우저에만 저장됩니다.</p>
+      <section class="author-profile" id="author-profile" aria-labelledby="author-profile-name" hidden>
+        <div class="profile-identity">
+          <span class="avatar" aria-hidden="true"></span>
+          <div>
+            <h1 class="profile-name" id="author-profile-name"></h1>
+            <p class="profile-birthday muted" hidden></p>
+          </div>
+        </div>
+        <p class="profile-hearts">
+          <span class="heart-icon" aria-hidden="true"></span>
+          <span>받은 하트 <small>후기·댓글 합계</small></span>
+          <strong class="profile-heart-count">0개</strong>
+        </p>
+      </section>
       <section class="reviews" id="reviews" aria-labelledby="reviews-title">
         <div class="section-head" id="review-section-head">
           <div>
@@ -110,14 +124,14 @@
       <div class="profile-identity">
         <span class="avatar" id="account-profile-avatar" aria-hidden="true"></span>
         <div>
-          <strong id="account-profile-name"></strong>
-          <p class="muted" id="account-profile-birthday" hidden></p>
+          <strong class="profile-name" id="account-profile-name"></strong>
+          <p class="profile-birthday muted" id="account-profile-birthday" hidden></p>
         </div>
       </div>
       <p class="profile-hearts">
         <span class="heart-icon" aria-hidden="true"></span>
         <span>받은 하트 <small>후기·댓글 합계</small></span>
-        <strong id="account-received-hearts">0개</strong>
+        <strong class="profile-heart-count" id="account-received-hearts">0개</strong>
       </p>
       <a class="secondary profile-my-reviews" id="profile-my-reviews" href="./?view=mine#reviews-title">내가 쓴 후기 보기</a>
       <div class="account-actions">

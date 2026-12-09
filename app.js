@@ -58,6 +58,8 @@ const byId = (id) => document.getElementById(id);
 const accountTrigger = byId("account-trigger");
 const headerAvatar = byId("account-avatar");
 const accountDialog = byId("account-dialog");
+const accountProfile = byId("account-profile-view");
+const authorProfile = byId("author-profile");
 const accountList = byId("account-list");
 const accountOptionTemplate = byId("account-option-template");
 const signOut = byId("sign-out");
@@ -126,7 +128,7 @@ function reviewPageUrl(id) {
 }
 
 function reviewAuthorUrl(id) {
-  return `./?author=${encodeURIComponent(id)}#reviews-title`;
+  return `./?author=${encodeURIComponent(id)}`;
 }
 
 function isReviewRating(value) {
@@ -350,8 +352,16 @@ function renderBirthday(element, birthday) {
   element.textContent = birthday ? `생일 ${birthday.month}월 ${birthday.day}일` : "";
 }
 
+function renderProfileSummary(container, account, profile) {
+  avatar(container.querySelector(".profile-identity .avatar"), profile);
+  container.querySelector(".profile-name").textContent = profile.name;
+  renderBirthday(container.querySelector(".profile-birthday"), profile.birthday);
+  renderReceivedHearts(container, saved, account);
+}
+
 function saveChanges(update) {
   saved = updateSaved(update);
+  if (!authorProfile.hidden) renderReceivedHearts(authorProfile, saved, reviewAuthorId);
 }
 
 function confirmDeletion(title, description, remove) {
@@ -398,7 +408,7 @@ function reviewLikes(state, reviewId, commentId = null) {
   return (commentId ? state.commentLikes?.[reviewId]?.[commentId] : state.likes?.[reviewId]) || [];
 }
 
-function renderReceivedHearts(state, account) {
+function renderReceivedHearts(container, state, account) {
   let total = 0;
   for (const review of [...state.posts, ...catalog]) {
     if (review.author === account) {
@@ -410,7 +420,7 @@ function renderReceivedHearts(state, account) {
       }
     }
   }
-  byId("account-received-hearts").textContent = `${total.toLocaleString("ko-KR")}개`;
+  container.querySelector(".profile-heart-count").textContent = `${total.toLocaleString("ko-KR")}개`;
 }
 
 function deleteReview(review, error) {
@@ -790,11 +800,14 @@ function render() {
   }
   if (isAuthorPage) {
     const author = hasAccount(reviewAuthorId) ? displayProfile(reviewAuthorId) : null;
-    const heading = author ? `${author.name}님이 쓴 후기` : "작성자 후기";
-    byId("reviews-title").textContent = heading;
-    document.title = `${heading} · 고등어봉초밥`;
+    authorProfile.hidden = !author;
+    if (author) renderProfileSummary(authorProfile, reviewAuthorId, author);
+    byId("reviews-title").textContent = "작성한 후기";
+    document.title = author ? `${author.name}님이 쓴 후기 · 고등어봉초밥` : "작성자 후기 · 고등어봉초밥";
     renderReviewList(
-      author ? allReviews.filter((review) => review.author === reviewAuthorId) : [],
+      author ? allReviews
+        .filter((review) => review.author === reviewAuthorId)
+        .sort((left, right) => new Date(right.date) - new Date(left.date)) : [],
       author ? "아직 작성한 후기가 없어요." : "이 브라우저에서 작성자를 찾을 수 없어요.",
     );
     return;
@@ -960,13 +973,9 @@ function openAccountDialog(request = null) {
   const signedIn = Boolean(activeAccount);
   byId("account-title").textContent = signedIn ? "내 프로필" : "로그인";
   byId("account-login-view").hidden = signedIn;
-  byId("account-profile-view").hidden = !signedIn;
+  accountProfile.hidden = !signedIn;
   if (signedIn) {
-    const profile = displayProfile(activeAccount);
-    avatar(byId("account-profile-avatar"), profile);
-    byId("account-profile-name").textContent = profile.name;
-    renderBirthday(byId("account-profile-birthday"), profile.birthday);
-    renderReceivedHearts(saved, activeAccount);
+    renderProfileSummary(accountProfile, activeAccount, displayProfile(activeAccount));
   } else {
     renderLoginOptions();
   }
@@ -1020,7 +1029,9 @@ byId("profile-my-reviews").addEventListener("click", (event) => {
   heading.scrollIntoView({ block: "start" });
 });
 window.addEventListener("storage", ({ key }) => {
-  if (key === storageKey && accountDialog.open && activeAccount) renderReceivedHearts(readSaved(), activeAccount);
+  if (key !== storageKey) return;
+  if (accountDialog.open && activeAccount) renderReceivedHearts(accountProfile, readSaved(), activeAccount);
+  if (!authorProfile.hidden) renderReceivedHearts(authorProfile, readSaved(), reviewAuthorId);
 });
 reviewForm.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -1125,6 +1136,14 @@ reviewDialog.addEventListener("cancel", (event) => {
 if (isReviewPage || isAuthorPage) {
   byId("site-hero").hidden = true;
   byId("review-page-back").hidden = false;
+}
+if (isAuthorPage) {
+  byId("reviews").classList.add("author-page");
+  if (pageUrl.hash === "#reviews-title") {
+    pageUrl.hash = "";
+    history.replaceState(null, "", pageUrl);
+    window.scrollTo(0, 0);
+  }
 }
 if (isReviewPage) {
   byId("reviews").classList.add("review-page");

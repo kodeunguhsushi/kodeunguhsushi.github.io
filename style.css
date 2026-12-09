@@ -104,6 +104,11 @@ button:disabled { cursor: progress; opacity: .65; }
 .small-label { color: var(--accent-ink); font-weight: 800; font-size: .875rem; }
 .profile-identity { gap: 11px; margin: 13px 0 16px; }
 .profile-identity strong { display: block; font-size: 1.12rem; overflow-wrap: anywhere; }
+.author-profile { margin-bottom: 24px; padding: clamp(16px, 4vw, 24px); border: 1px solid var(--rule); border-radius: 16px; background: var(--panel); }
+.author-profile .profile-identity { margin: 0 0 14px; }
+.author-profile .avatar { width: 60px; height: 60px; font-size: 1.25rem; }
+.author-profile h1 { font-size: clamp(1.35rem, 4vw, 1.8rem); line-height: 1.25; overflow-wrap: anywhere; }
+.author-profile .profile-hearts { max-width: 360px; }
 .muted { color: var(--muted); font-size: .875rem; }
 .avatar { background: var(--accent-light); color: var(--accent-ink); width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 850; flex: 0 0 auto; overflow: hidden; }
 .avatar img { width: 100%; height: 100%; object-fit: cover; }
@@ -133,6 +138,7 @@ h2 { font-size: clamp(1.35rem, 4vw, 1.7rem); line-height: 1.24; letter-spacing: 
 .review-page-back:hover { text-decoration: underline; }
 .hero[hidden] + .review-area { max-width: 760px; }
 .review-page #review-list { grid-template-columns: 1fr; }
+.author-page #review-list { grid-template-columns: 1fr; }
 .review-page .review .restaurant { font-size: clamp(1.45rem, 4vw, 1.9rem); }
 .byline { gap: 8px; }
 .review-author-link { display: inline-flex; min-width: 0; align-items: center; gap: 8px; }
