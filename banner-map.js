@@ -1,7 +1,6 @@
 const bannerMapContainer = document.querySelector("#banner-map");
 const bannerMapFallback = document.querySelector("#banner-map-fallback");
 const bannerCenter = { lat: 37.5224, lng: 126.8947 };
-const exampleReviewPlace = { id: "151530971", query: "동꾼" };
 let searchPosition = null;
 let updateSearchMarker = () => {};
 
@@ -186,22 +185,12 @@ function closeMapReviews(restoreFocus = false) {
 document.querySelector("#map-review-close").addEventListener("click", () => closeMapReviews(true));
 
 function updateMapReviewKey(pins) {
-  mapReviewKey.hidden = ![...pins.values()].some(({ pin }) => pin.classList.contains("review-map-pin-count"));
+  mapReviewKey.hidden = pins.size === 0;
 }
 
 function createReviewMapPin({ id, name, provider }) {
   const reviews = getReviewMapPlaces(provider).get(id)?.reviews;
-  if (!reviews?.length) {
-    if (provider !== "kakao" || id !== exampleReviewPlace.id) return null;
-    const link = document.createElement("a");
-    link.className = "review-map-pin";
-    link.href = kakaoPlaceUrl(id);
-    link.target = "_blank";
-    link.rel = "noopener";
-    link.textContent = name;
-    link.setAttribute("aria-label", name + " 지도 핀, 카카오맵에서 보기");
-    return link;
-  }
+  if (!reviews?.length) return null;
 
   const button = document.createElement("button");
   button.type = "button";
@@ -313,7 +302,6 @@ function addReviewPins(maps, map) {
     map.setCenter(position);
   });
 
-  if (!locations.has(exampleReviewPlace.id)) locations.set(exampleReviewPlace.id, exampleReviewPlace);
   const initialPins = [...locations.values()].map(async (place) => {
     const result = await findReviewPlace(places, maps.services.Status, place);
     if (result) pinPlace(result);
@@ -364,9 +352,8 @@ async function googleReviewPins(maps, map, AdvancedMarkerElement) {
       }
       return;
     }
-    const marker = previous?.marker || new AdvancedMarkerElement({ map, position });
+    const marker = previous?.marker || new AdvancedMarkerElement({ map, position, zIndex: 5 });
     marker.position = position;
-    marker.zIndex = pin.tagName === "BUTTON" ? 5 : 3;
     marker.replaceChildren(pin);
     markers.set(markerId, { marker, pin });
     updateMapReviewKey(markers);
@@ -385,8 +372,7 @@ async function googleReviewPins(maps, map, AdvancedMarkerElement) {
   });
 
   const legacy = getReviewMapPlaces();
-  if (!legacy.has(exampleReviewPlace.id)) legacy.set(exampleReviewPlace.id, exampleReviewPlace);
-  const legacyLoad = loadKakaoMaps().then(async ({ services }) => {
+  const legacyLoad = legacy.size ? loadKakaoMaps().then(async ({ services }) => {
     const service = new services.Places();
     await Promise.all([...legacy.values()].map(async (place) => {
       const result = await findReviewPlace(service, services.Status, place);
@@ -397,7 +383,7 @@ async function googleReviewPins(maps, map, AdvancedMarkerElement) {
       addPin({ id: place.id, name: result.place_name, position: { lat, lng }, provider: "kakao" });
       showReviewPlaceName(result);
     }));
-  });
+  }) : null;
   const googlePlaces = getReviewMapPlaces("google");
   const googleLoad = maps.importLibrary("places").then(() => Promise.all([...googlePlaces.values()].map(async ({ id, query }) => {
     const position = await googleStoredLocation(id);
