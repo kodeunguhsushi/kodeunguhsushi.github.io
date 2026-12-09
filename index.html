@@ -12,11 +12,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..900&amp;display=swap">
   <link rel="stylesheet" href="./maplibre-gl.css">
-  <link rel="stylesheet" href="./style.css?v=review-edit">
+  <link rel="stylesheet" href="./style.css?v=profile-activity">
   <script src="./kakao-maps.js" data-kakao-maps-key="9cca2c91d44d347af6a253d596c06b08" defer></script>
   <script src="./google-maps.js?v=map-search" data-google-maps-key="AIzaSyAsbT01iz8ZkPuL5cWgd87Yfi_LML6bKAY" data-google-map-id="b03e394f5cefa157fd13182b" defer></script>
   <script src="./profile-data.js" defer></script>
-  <script src="./app.js?v=review-actions" defer></script>
+  <script src="./app.js?v=profile-activity" defer></script>
   <script src="./maplibre-gl.js" defer></script>
   <script src="./banner-map.js?v=review-edit" defer></script>
 </head>
@@ -110,6 +110,12 @@
           <p class="muted" id="account-profile-birthday" hidden></p>
         </div>
       </div>
+      <p class="profile-hearts">
+        <span class="heart-icon" aria-hidden="true"></span>
+        <span>받은 하트 <small>후기·댓글 합계</small></span>
+        <strong id="account-received-hearts">0개</strong>
+      </p>
+      <a class="secondary profile-my-reviews" id="profile-my-reviews" href="./?view=mine#reviews-title">내가 쓴 후기 보기</a>
       <div class="account-actions">
         <button type="button" class="primary" id="edit-profile">프로필 편집</button>
         <button type="button" class="secondary" id="sign-out">로그아웃</button>

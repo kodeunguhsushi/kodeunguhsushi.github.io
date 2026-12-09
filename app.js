@@ -31,7 +31,7 @@ let activeAccount = hasAccount(previousAccount) ? previousAccount : null;
 const pageUrl = new URL(window.location.href);
 const reviewPageId = pageUrl.searchParams.get("review");
 const isReviewPage = reviewPageId !== null;
-let reviewView = "all";
+let reviewView = pageUrl.searchParams.get("view") === "mine" ? "mine" : "all";
 let reviewLoginRequest = null;
 const openCommentForms = new Set();
 const replyTargets = new Map();
@@ -284,6 +284,25 @@ function reviewComments(state, reviewId) {
   ];
 }
 
+function reviewLikes(state, reviewId, commentId = null) {
+  return (commentId ? state.commentLikes?.[reviewId]?.[commentId] : state.likes?.[reviewId]) || [];
+}
+
+function renderReceivedHearts(state, account) {
+  let total = 0;
+  for (const review of [...state.posts, ...catalog]) {
+    if (review.author === account) {
+      total += reviewLikes(state, review.id).filter((profile) => profile !== account).length;
+    }
+    for (const comment of reviewComments(state, review.id)) {
+      if (!comment.deleted && comment.author === account) {
+        total += reviewLikes(state, review.id, comment.id).filter((profile) => profile !== account).length;
+      }
+    }
+  }
+  byId("account-received-hearts").textContent = `${total.toLocaleString("ko-KR")}개`;
+}
+
 function deleteReview(review, error) {
   error.textContent = "";
   try {
@@ -317,12 +336,8 @@ function bindReviewHeart(button, reviewId, error, commentId = null) {
   const label = commentId ? "댓글 하트" : "하트";
   button.id = commentId ? `comment-heart-${reviewId}-${commentId}` : `review-heart-${reviewId}`;
 
-  function getLikes(state) {
-    return (commentId ? state.commentLikes?.[reviewId]?.[commentId] : state.likes?.[reviewId]) || [];
-  }
-
   function renderHeart() {
-    const likes = getLikes(saved);
+    const likes = reviewLikes(saved, reviewId, commentId);
     count.textContent = likes.length;
     button.setAttribute("aria-label", `${label} ${likes.length}개`);
     button.setAttribute("aria-pressed", String(likes.includes(activeAccount)));
@@ -341,7 +356,7 @@ function bindReviewHeart(button, reviewId, error, commentId = null) {
           (commentId && !reviewComments(state, reviewId).some((comment) => comment.id === commentId && !comment.deleted))) {
           throw new Error("Reaction target unavailable");
         }
-        const previous = getLikes(state);
+        const previous = reviewLikes(state, reviewId, commentId);
         const next = previous.includes(account) ? previous.filter((id) => id !== account) : [...previous, account];
         if (commentId) {
           const reviewLikes = { ...state.commentLikes?.[reviewId], [commentId]: next };
@@ -647,15 +662,16 @@ function render() {
     renderReviewPage(allReviews.find((review) => review.id === reviewPageId));
     return;
   }
-  const showAll = !canWrite || reviewView === "all";
-  byId("reviews-title").textContent = staff ? "참가자 후기" : showAll ? "전체 후기" : "내 후기";
+  const showAll = !signedIn || reviewView === "all";
+  byId("reviews-title").textContent = showAll ? (staff ? "참가자 후기" : "전체 후기") : "내 후기";
   byId("new-review").hidden = !canWrite;
-  byId("review-view").hidden = !canWrite;
+  byId("review-view").hidden = !signedIn;
   reviewViewButtons.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.view === reviewView)));
 
   const reviews = allReviews.filter((review) => showAll || review.author === activeAccount);
   byId("review-count").textContent = `후기 ${reviews.length}개`;
   byId("empty").hidden = reviews.length > 0;
+  byId("empty").textContent = showAll ? "첫 후기를 남겨 보세요." : "아직 작성한 후기가 없어요.";
   reviewList.replaceChildren(...reviews.map(renderReview));
 }
 
@@ -815,6 +831,7 @@ function openAccountDialog(request = null) {
     avatar(byId("account-profile-avatar"), profile);
     byId("account-profile-name").textContent = profile.name;
     renderBirthday(byId("account-profile-birthday"), profile.birthday);
+    renderReceivedHearts(saved, activeAccount);
   } else {
     renderLoginOptions();
   }
@@ -837,7 +854,7 @@ function selectAccount(account) {
   const request = reviewLoginRequest;
   reviewLoginRequest = null;
   activeAccount = account;
-  reviewView = "all";
+  reviewView = new URL(window.location.href).searchParams.get("view") === "mine" ? "mine" : "all";
   storeSignIn(account);
   accountDialog.close();
   render();
@@ -847,10 +864,29 @@ function selectAccount(account) {
 
 accountTrigger.addEventListener("click", () => openAccountDialog());
 signOut.addEventListener("click", () => selectAccount(null));
-reviewViewButtons.forEach((button) => button.addEventListener("click", () => {
-  reviewView = button.dataset.view;
+
+function setReviewView(view) {
+  reviewView = view;
+  const url = new URL(window.location.href);
+  if (view === "mine") url.searchParams.set("view", "mine");
+  else url.searchParams.delete("view");
+  history.replaceState(null, "", url);
   render();
-}));
+}
+
+reviewViewButtons.forEach((button) => button.addEventListener("click", () => setReviewView(button.dataset.view)));
+byId("profile-my-reviews").addEventListener("click", (event) => {
+  if (isReviewPage || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  accountDialog.close();
+  setReviewView("mine");
+  const heading = byId("reviews-title");
+  heading.focus();
+  heading.scrollIntoView({ block: "start" });
+});
+window.addEventListener("storage", ({ key }) => {
+  if (key === storageKey && accountDialog.open && activeAccount) renderReceivedHearts(readSaved(), activeAccount);
+});
 reviewForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (reviewSubmit.disabled || !activeAccount || activeAccount === "crew") return;

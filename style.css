@@ -40,6 +40,11 @@ button:disabled { cursor: progress; opacity: .65; }
 .account-option { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--panel); font-weight: 700; text-align: left; overflow-wrap: anywhere; }
 .account-option:hover { background: var(--accent-light); }
 .account-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.profile-hearts { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--paper); font-size: .9rem; font-weight: 750; }
+.profile-hearts .heart-icon { color: #b72c54; }
+.profile-hearts small { display: block; color: var(--muted); font-size: .75rem; font-weight: 500; }
+.profile-hearts strong { margin-left: auto; font-size: 1.06rem; font-variant-numeric: tabular-nums; }
+.profile-my-reviews { display: block; margin: 10px 0 14px; text-align: center; text-decoration: none; }
 .join-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; text-decoration: none; }
 .hero-layout { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); grid-template-rows: auto 1fr; column-gap: clamp(28px, 5vw, 72px); padding-block: 44px 56px; }
 .hero-copy { grid-column: 1; grid-row: 1 / 3; align-self: center; min-width: 0; }
