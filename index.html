@@ -12,13 +12,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..900&amp;display=swap">
   <link rel="stylesheet" href="./maplibre-gl.css">
-  <link rel="stylesheet" href="./style.css?v=account-profile">
+  <link rel="stylesheet" href="./style.css?v=review-map-pins">
   <script src="./kakao-maps.js" data-kakao-maps-key="9cca2c91d44d347af6a253d596c06b08" defer></script>
   <script src="./google-maps.js?v=map-search" data-google-maps-key="AIzaSyAsbT01iz8ZkPuL5cWgd87Yfi_LML6bKAY" data-google-map-id="b03e394f5cefa157fd13182b" defer></script>
   <script src="./profile-data.js" defer></script>
-  <script src="./app.js?v=account-profile" defer></script>
+  <script src="./app.js?v=review-map-pins" defer></script>
   <script src="./maplibre-gl.js" defer></script>
-  <script src="./banner-map.js?v=review-detail" defer></script>
+  <script src="./banner-map.js?v=review-map-pins" defer></script>
 </head>
 <body>
   <header class="top">
@@ -47,7 +47,10 @@
           <div id="map-place-results" class="map-place-results" tabindex="-1" hidden></div>
         </section>
         <section class="hero-map-panel" aria-labelledby="map-title">
-          <h2 class="map-heading" id="map-title">맛집 지도</h2>
+          <div class="map-heading">
+            <h2 id="map-title">맛집 지도</h2>
+            <span class="map-review-key" id="map-review-key" hidden>후기가 있는 가게</span>
+          </div>
           <div class="map-canvas">
             <div class="hero-map" id="banner-map" inert></div>
             <a class="map-fallback" id="banner-map-fallback" href="https://www.google.com/maps/search/?api=1&amp;query=문래역" target="_blank" rel="noopener">구글맵에서 문래·영등포 보기</a>
@@ -57,6 +60,13 @@
             <p id="location-status" role="status"></p>
             <button type="button" id="pick-location" hidden>지도에서 직접 선택</button>
           </div>
+          <section class="map-review-panel" id="map-review-panel" aria-labelledby="map-review-title" hidden>
+            <div class="map-review-heading">
+              <h3 id="map-review-title" tabindex="-1"></h3>
+              <button class="close" type="button" id="map-review-close" aria-label="지도 후기 목록 닫기">×</button>
+            </div>
+            <ul class="map-review-list" id="map-review-list"></ul>
+          </section>
         </section>
       </div>
     </section>

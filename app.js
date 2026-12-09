@@ -76,9 +76,18 @@ function kakaoPlaceUrl(placeId) {
 }
 
 function getReviewMapPlaces(provider = "kakao") {
-  return saved.posts
-    .filter((review) => (review.placeProvider || "kakao") === provider && review.placeId && review.placeQuery)
-    .map((review) => ({ id: String(review.placeId), query: review.placeQuery }));
+  const places = new Map();
+  for (const review of saved.posts) {
+    if ((review.placeProvider || "kakao") !== provider || !review.placeId || !review.placeQuery) continue;
+    const id = String(review.placeId);
+    if (!places.has(id)) places.set(id, { id, query: review.placeQuery, reviews: [] });
+    places.get(id).reviews.push(review);
+  }
+  return places;
+}
+
+function reviewPageUrl(id) {
+  return `./?review=${encodeURIComponent(id)}`;
 }
 
 function showReviewPlaceName(place) {
@@ -137,7 +146,7 @@ async function searchRestaurants() {
     search.addEventListener("gmp-load", () => {
       if (version !== restaurantSearchVersion) return;
       restaurantSearchStatus.textContent = search.places?.length
-        ? "구글맵 검색 결과에서 매장을 선택해 주세요."
+        ? "가게를 선택하면 후기가 지도에 표시돼요."
         : "검색 결과가 없어요. 음식점 이름을 직접 입력해 후기를 남길 수 있어요.";
     });
     search.addEventListener("gmp-error", () => {
@@ -150,7 +159,7 @@ async function searchRestaurants() {
         place: { id: place.id, location: place.location, place_name: query, provider: "google" },
       };
       clearRestaurantResults();
-      restaurantSearchStatus.textContent = "매장을 선택했어요.";
+      restaurantSearchStatus.textContent = "후기를 올리면 지도에 표시돼요.";
       restaurantDetailLink.href = googlePlaceUrl(place.id, query);
       restaurantDetailLink.hidden = false;
       restaurantSelection.append(googlePlaceDetails(place.id, ["name", "address", "media", "rating", "attribution"]));
@@ -379,7 +388,7 @@ function renderReview(review) {
   card.querySelector(".date").textContent = formatter.format(new Date(review.date));
   const restaurant = card.querySelector(".restaurant");
   const restaurantName = reviewPlaceNames.get(String(review.placeId)) || review.restaurant || review.placeQuery || "음식점 후기";
-  const reviewUrl = `./?review=${encodeURIComponent(review.id)}`;
+  const reviewUrl = reviewPageUrl(review.id);
   restaurant.textContent = restaurantName;
   const mapUrl = review.placeProvider === "google"
     ? googlePlaceUrl(review.placeId, restaurantName)
@@ -564,6 +573,7 @@ byId("new-review").addEventListener("click", () => {
   reviewForm.reset();
   selectedReviewPlace = null;
   clearRestaurantResults();
+  restaurantSearchStatus.textContent = "검색 결과에서 가게를 선택하면 후기가 지도에 표시돼요.";
   byId("review-error").textContent = "";
   reviewDialog.showModal();
   restaurantInput.focus();
