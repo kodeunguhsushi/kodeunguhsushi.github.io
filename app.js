@@ -34,6 +34,7 @@ const isReviewPage = reviewPageId !== null;
 let reviewView = "all";
 let reviewLoginRequest = null;
 const openCommentForms = new Set();
+const replyTargets = new Map();
 
 const byId = (id) => document.getElementById(id);
 const accountTrigger = byId("account-trigger");
@@ -45,6 +46,7 @@ const signOut = byId("sign-out");
 const reviewViewButtons = [...document.querySelectorAll("[data-view]")];
 const reviewList = byId("review-list");
 const reviewTemplate = byId("review-template");
+const commentTemplate = byId("comment-template");
 const reviewDialog = byId("review-dialog");
 const photoDialog = byId("photo-dialog");
 const reviewForm = byId("review-form");
@@ -197,9 +199,54 @@ function showPhoto(src) {
   photoDialog.showModal();
 }
 
+function bindReviewHeart(button, reviewId, error, commentId = null) {
+  const count = button.querySelector(".like-count");
+  const label = commentId ? "댓글 하트" : "하트";
+  button.id = commentId ? `comment-heart-${reviewId}-${commentId}` : `review-heart-${reviewId}`;
+
+  function getLikes(state) {
+    return (commentId ? state.commentLikes?.[reviewId]?.[commentId] : state.likes?.[reviewId]) || [];
+  }
+
+  function renderHeart() {
+    const likes = getLikes(saved);
+    count.textContent = likes.length;
+    button.setAttribute("aria-label", `${label} ${likes.length}개`);
+    button.setAttribute("aria-pressed", String(likes.includes(activeAccount)));
+  }
+
+  button.addEventListener("click", () => {
+    const account = activeAccount;
+    if (!account) {
+      openAccountDialog({ reviewId, target: `#${CSS.escape(button.id)}` });
+      return;
+    }
+    error.textContent = "";
+    try {
+      saveChanges((state) => {
+        const previous = getLikes(state);
+        const next = previous.includes(account) ? previous.filter((id) => id !== account) : [...previous, account];
+        if (commentId) {
+          const reviewLikes = { ...state.commentLikes?.[reviewId], [commentId]: next };
+          return { ...state, commentLikes: { ...state.commentLikes, [reviewId]: reviewLikes } };
+        }
+        return { ...state, likes: { ...state.likes, [reviewId]: next } };
+      });
+    } catch {
+      error.textContent = "하트를 저장하지 못했어요. 다시 시도해 주세요.";
+      return;
+    }
+    renderHeart();
+  });
+  renderHeart();
+}
+
+function commentAuthorName(author) {
+  return author === "crew" ? "운영진" : displayProfile(author).name;
+}
+
 function setupReviewDiscussion(card, reviewId) {
   const likeButton = card.querySelector(".review-like");
-  const likeCount = card.querySelector(".like-count");
   const commentButton = card.querySelector(".comment-open");
   const commentCount = card.querySelector(".comment-count");
   const commentPanel = card.querySelector(".discussion");
@@ -208,76 +255,70 @@ function setupReviewDiscussion(card, reviewId) {
   const commentField = commentForm.querySelector("textarea");
   const commentPost = commentForm.querySelector(".comment-post");
   const commentError = commentForm.querySelector(".comment-error");
+  const replyContext = commentForm.querySelector(".reply-context");
+  const replyContextName = commentForm.querySelector(".reply-context-name");
   const error = card.querySelector(".review-action-error");
+  let commentsById = new Map();
 
   card.id = `review-${reviewId}`;
   commentForm.id = `comment-form-${reviewId}`;
   commentButton.setAttribute("aria-controls", commentForm.id);
   if (activeAccount) avatar(commentForm.querySelector(".comment-avatar"), displayProfile(activeAccount), "mini");
 
-  function renderLikes() {
-    const peopleWhoLiked = saved.likes?.[reviewId] || [];
-    const liked = peopleWhoLiked.includes(activeAccount);
-    likeCount.textContent = peopleWhoLiked.length;
-    likeButton.setAttribute("aria-label", `하트 ${peopleWhoLiked.length}개`);
-    likeButton.setAttribute("aria-pressed", String(liked));
+  function renderComment(comment) {
+    const row = commentTemplate.content.firstElementChild.cloneNode(true);
+    avatar(row.querySelector(".avatar"), displayProfile(comment.author), "mini");
+    row.querySelector(".comment-author").textContent = commentAuthorName(comment.author);
+    row.querySelector(".comment-text").textContent = comment.text;
+    const replyTo = commentsById.get(comment.replyToId);
+    if (replyTo && replyTo.id !== comment.parentId) {
+      const mention = row.querySelector(".comment-mention");
+      mention.textContent = `@${commentAuthorName(replyTo.author)} `;
+      mention.hidden = false;
+    }
+    row.querySelector(".comment-reply").addEventListener("click", () => openComposer(comment.id));
+    bindReviewHeart(row.querySelector(".comment-like"), reviewId, error, comment.id);
+    return row;
   }
 
   function renderComments() {
-    const oldReplies = [...(initialReplies[reviewId] || []), ...(saved.replies[reviewId] || [])];
     const comments = [
-      ...oldReplies.map((text) => ({ author: "crew", text })),
-      ...(saved.comments?.[reviewId] || []),
+      ...(initialReplies[reviewId] || []).map((text, index) => ({ id: `example-${index}`, author: "crew", text })),
+      ...(saved.replies[reviewId] || []).map((text, index) => ({ id: `staff-${index}`, author: "crew", text })),
+      ...(saved.comments?.[reviewId] || []).map((comment, index) => ({ ...comment, id: comment.id ?? `saved-${index}` })),
     ];
+    commentsById = new Map(comments.map((comment) => [comment.id, comment]));
+    const roots = new Map();
+    for (const comment of comments) {
+      if (!commentsById.has(comment.parentId)) roots.set(comment.id, renderComment(comment));
+    }
+    for (const comment of comments) {
+      const parent = roots.get(comment.parentId);
+      if (!parent) continue;
+      const replies = parent.querySelector(".comment-replies");
+      replies.append(renderComment(comment));
+      replies.hidden = false;
+    }
     commentCount.textContent = comments.length;
     commentButton.setAttribute("aria-label", `댓글 달기, 댓글 ${comments.length}개`);
-    commentList.hidden = comments.length === 0;
-    commentList.replaceChildren(...comments.map(({ author, text }) => {
-      const row = document.createElement("li");
-      const profile = displayProfile(author);
-      const commentAvatar = document.createElement("span");
-      commentAvatar.setAttribute("aria-hidden", "true");
-      avatar(commentAvatar, profile, "mini");
-      const content = document.createElement("div");
-      const name = document.createElement("strong");
-      name.textContent = author === "crew" ? "운영진" : profile.name;
-      const message = document.createElement("span");
-      message.className = "comment-text";
-      message.textContent = text;
-      content.append(name, message);
-      row.append(commentAvatar, content);
-      return row;
-    }));
+    commentList.hidden = roots.size === 0;
+    commentList.replaceChildren(...roots.values());
   }
 
   function updateCommentPanel() {
     const composing = Boolean(activeAccount) && (isReviewPage || openCommentForms.has(reviewId));
+    const replyTo = commentsById.get(replyTargets.get(reviewId));
+    replyContext.hidden = !replyTo;
+    replyContextName.textContent = replyTo ? `${commentAuthorName(replyTo.author)}님에게 답글` : "";
+    commentField.placeholder = replyTo ? "답글 달기…" : "댓글 달기…";
     commentForm.hidden = !composing;
     commentPanel.hidden = !composing && commentList.hidden;
     commentButton.setAttribute("aria-expanded", String(composing));
   }
 
-  likeButton.addEventListener("click", () => {
-    const account = activeAccount;
-    if (!account) {
-      openAccountDialog({ reviewId, target: ".review-like" });
-      return;
-    }
-    error.textContent = "";
-    try {
-      saveChanges((state) => {
-        const previous = state.likes?.[reviewId] || [];
-        const next = previous.includes(account) ? previous.filter((id) => id !== account) : [...previous, account];
-        return { ...state, likes: { ...state.likes, [reviewId]: next } };
-      });
-    } catch {
-      error.textContent = "하트를 저장하지 못했어요. 다시 시도해 주세요.";
-      return;
-    }
-    renderLikes();
-  });
-
-  commentButton.addEventListener("click", () => {
+  function openComposer(commentId = null) {
+    if (commentId) replyTargets.set(reviewId, commentId);
+    else replyTargets.delete(reviewId);
     openCommentForms.add(reviewId);
     if (!activeAccount) {
       openAccountDialog({ reviewId, target: ".comment-form textarea" });
@@ -285,7 +326,10 @@ function setupReviewDiscussion(card, reviewId) {
     }
     updateCommentPanel();
     commentField.focus();
-  });
+  }
+
+  commentButton.addEventListener("click", () => openComposer());
+  commentForm.querySelector(".reply-cancel").addEventListener("click", () => openComposer());
   commentField.addEventListener("input", () => {
     commentPost.disabled = !commentField.value.trim();
     commentError.textContent = "";
@@ -299,7 +343,12 @@ function setupReviewDiscussion(card, reviewId) {
       return;
     }
     commentError.textContent = "";
-    const comment = { author: activeAccount, text };
+    const comment = { id: crypto.randomUUID(), author: activeAccount, text };
+    const replyTo = commentsById.get(replyTargets.get(reviewId));
+    if (replyTo) {
+      comment.parentId = replyTo.parentId || replyTo.id;
+      comment.replyToId = replyTo.id;
+    }
     try {
       saveChanges((state) => ({
         ...state,
@@ -311,12 +360,13 @@ function setupReviewDiscussion(card, reviewId) {
     }
     commentForm.reset();
     commentPost.disabled = true;
+    replyTargets.delete(reviewId);
     renderComments();
     updateCommentPanel();
-    announce.textContent = "댓글을 등록했어요.";
+    announce.textContent = replyTo ? "답글을 등록했어요." : "댓글을 등록했어요.";
   });
 
-  renderLikes();
+  bindReviewHeart(likeButton, reviewId, error);
   renderComments();
   updateCommentPanel();
 }

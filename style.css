@@ -124,16 +124,24 @@ h2 { font-size: clamp(1.35rem, 4vw, 1.7rem); line-height: 1.24; letter-spacing: 
 .review-actions button:focus-visible { outline-offset: -2px; }
 .heart-icon, .comment-icon { display: block; flex: 0 0 24px; width: 24px; height: 24px; background: currentColor; transform: scale(.75); }
 .heart-icon { clip-path: path(evenodd, "M12 22 2.9 13.3A6.5 6.5 0 0 1 12 4.05a6.5 6.5 0 0 1 9.1 9.25L12 22Z M12 19.25l7.73-7.32a4.5 4.5 0 0 0-6.46-6.24L12 6.95l-1.27-1.26a4.5 4.5 0 0 0-6.46 6.24L12 19.25Z"); }
-.review-like[aria-pressed="true"] .heart-icon { background: #db3261; clip-path: path("M12 22 2.9 13.3A6.5 6.5 0 0 1 12 4.05a6.5 6.5 0 0 1 9.1 9.25L12 22Z"); }
+:is(.review-like, .comment-like)[aria-pressed="true"] .heart-icon { background: #db3261; clip-path: path("M12 22 2.9 13.3A6.5 6.5 0 0 1 12 4.05a6.5 6.5 0 0 1 9.1 9.25L12 22Z"); }
 .comment-icon { clip-path: path(evenodd, "M11.5 1.3a10.2 10.2 0 0 1 8.9 15.21l1.36 4.34a.95.95 0 0 1-1.18 1.2l-4.53-1.32A10.2 10.2 0 1 1 11.5 1.3Z M11.5 3.25a8.25 8.25 0 1 0 4 15.47l.35-.19 3.5 1.04-1.05-3.33.23-.4A8.25 8.25 0 0 0 11.5 3.25Z"); }
 .review-action-error:empty, .comment-error:empty { margin: 0; }
-.comment-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.comment-list li, .comment-compose-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 9px; }
-.comment-list li { padding: 4px 0; overflow-wrap: anywhere; }
-.comment-list li > div { padding-top: 4px; font-size: .88rem; }
+.comment-list, .comment-replies { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.comment-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 8px; padding: 4px 0; }
+.comment-content { padding-top: 4px; font-size: .88rem; overflow-wrap: anywhere; }
 .comment-list strong { margin-right: 6px; font-weight: 800; }
+.comment-mention { color: var(--accent-ink); font-weight: 700; }
+.comment-reply, .reply-cancel { min-height: 34px; padding: 2px 4px; border: 0; border-radius: 5px; background: transparent; color: var(--muted); font-size: .78rem; font-weight: 750; }
+.comment-reply { display: block; margin-left: -4px; }
+.comment-reply:hover, .reply-cancel:hover { color: var(--accent-ink); text-decoration: underline; }
+.comment-like { display: inline-flex; align-items: center; justify-content: center; gap: 0; min-width: 44px; min-height: 44px; padding: 0 3px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: .75rem; font-weight: 700; }
+.comment-like .heart-icon { transform: scale(.63); }
+.comment-like:hover { background: var(--paper); color: var(--ink); }
+.comment-replies { margin-inline-start: clamp(17px, 4vw, 32px); padding-inline-start: 9px; border-inline-start: 1px solid var(--rule); }
+.reply-context { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px; padding-inline: 10px 4px; border-radius: 8px; background: var(--accent-light); color: var(--accent-ink); font-size: .8rem; font-weight: 750; overflow-wrap: anywhere; }
 .comment-list:not([hidden]) + .comment-form { margin-top: 10px; }
-.comment-compose-row { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; border: 1px solid var(--rule); border-radius: 22px; padding: 4px 8px; }
+.comment-compose-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 9px; border: 1px solid var(--rule); border-radius: 22px; padding: 4px 8px; }
 .comment-field { min-width: 0; }
 .comment-form textarea { display: block; min-height: 42px; padding: 9px 4px; border: 0; border-radius: 6px; background: none; font-size: .9rem; font-weight: 400; }
 .comment-post { min-width: 44px; min-height: 44px; padding: 5px; border: 0; border-radius: 7px; background: none; color: var(--accent-ink); font-size: .875rem; font-weight: 850; }
