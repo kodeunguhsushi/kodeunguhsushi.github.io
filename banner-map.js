@@ -173,6 +173,7 @@ function addMapRestaurantSearch() {
 const mapReviewPanel = document.querySelector("#map-review-panel");
 const mapReviewTitle = document.querySelector("#map-review-title");
 const mapReviewList = document.querySelector("#map-review-list");
+const mapReviewKey = document.querySelector("#map-review-key");
 let selectedReviewPin = null;
 
 function closeMapReviews(restoreFocus = false) {
@@ -184,8 +185,14 @@ function closeMapReviews(restoreFocus = false) {
 
 document.querySelector("#map-review-close").addEventListener("click", () => closeMapReviews(true));
 
-function createReviewMapPin({ id, name, reviews }) {
+function updateMapReviewKey(pins) {
+  mapReviewKey.hidden = ![...pins.values()].some(({ pin }) => pin.classList.contains("review-map-pin-count"));
+}
+
+function createReviewMapPin({ id, name, provider }) {
+  const reviews = getReviewMapPlaces(provider).get(id)?.reviews;
   if (!reviews?.length) {
+    if (provider !== "kakao" || id !== exampleReviewPlace.id) return null;
     const link = document.createElement("a");
     link.className = "review-map-pin";
     link.href = kakaoPlaceUrl(id);
@@ -229,7 +236,6 @@ function createReviewMapPin({ id, name, reviews }) {
     mapReviewPanel.hidden = false;
     mapReviewTitle.focus();
   });
-  document.querySelector("#map-review-key").hidden = false;
   return button;
 }
 
@@ -263,22 +269,37 @@ function findReviewPlace(places, statusCodes, { id, query }) {
 function addReviewPins(maps, map) {
   if (!maps.services?.Places) return;
   const places = new maps.services.Places();
-  const positions = new Map();
+  const pins = new Map();
   const locations = getReviewMapPlaces();
   let centeredOnNewReview = false;
 
+  function updatePin(id, name, position) {
+    const previous = pins.get(id);
+    const pin = createReviewMapPin({ id, name, provider: "kakao" });
+    if (previous?.pin === selectedReviewPin) closeMapReviews();
+    if (pin && previous) {
+      previous.overlay.setContent(pin);
+      pins.set(id, { ...previous, pin });
+    } else if (pin) {
+      const overlay = new maps.CustomOverlay({ map, position, content: pin, clickable: true, yAnchor: 1, zIndex: 3 });
+      pins.set(id, { overlay, position, name, pin });
+    } else if (previous) {
+      previous.overlay.setMap(null);
+      pins.delete(id);
+    }
+    updateMapReviewKey(pins);
+    return pin;
+  }
+
   function pinPlace(place) {
     const id = String(place.id);
-    if (positions.has(id)) return positions.get(id);
     const url = kakaoPlaceUrl(id);
     const latitude = Number(place.y);
     const longitude = Number(place.x);
     if (!url || !place.y || !place.x || !Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
 
-    const position = new maps.LatLng(latitude, longitude);
-    const pin = createReviewMapPin({ id, name: place.place_name, reviews: locations.get(id)?.reviews });
-    new maps.CustomOverlay({ map, position, content: pin, clickable: true, yAnchor: 1, zIndex: 3 });
-    positions.set(id, position);
+    const position = pins.get(id)?.position || new maps.LatLng(latitude, longitude);
+    if (!updatePin(id, place.place_name, position)) return null;
     showReviewPlaceName(place);
     return position;
   }
@@ -291,6 +312,12 @@ function addReviewPins(maps, map) {
     map.setLevel(Math.min(map.getLevel(), 5));
     map.setCenter(position);
   });
+  document.addEventListener("review-place-deleted", ({ detail: review }) => {
+    if (review.placeProvider === "google") return;
+    const id = String(review.placeId);
+    const previous = pins.get(id);
+    if (previous) updatePin(id, previous.name, previous.position);
+  });
 
   if (!locations.has(exampleReviewPlace.id)) locations.set(exampleReviewPlace.id, exampleReviewPlace);
   const initialPins = [...locations.values()].map(async (place) => {
@@ -298,13 +325,13 @@ function addReviewPins(maps, map) {
     if (result) pinPlace(result);
   });
   Promise.all(initialPins).then(() => {
-    if (centeredOnNewReview || !positions.size) return;
-    if (positions.size === 1) {
-      map.setCenter(positions.values().next().value);
+    if (centeredOnNewReview || !pins.size) return;
+    if (pins.size === 1) {
+      map.setCenter(pins.values().next().value.position);
       return;
     }
     const bounds = new maps.LatLngBounds();
-    for (const position of positions.values()) bounds.extend(position);
+    for (const { position } of pins.values()) bounds.extend(position);
     map.setBounds(bounds);
   });
 }
@@ -329,15 +356,26 @@ async function googleReviewPins(maps, map, AdvancedMarkerElement) {
   const markers = new Map();
   let centeredOnNewReview = false;
 
-  function addPin({ id, name, position, provider, reviews }) {
+  function addPin({ id, name, position, provider }) {
     const markerId = provider + ":" + id;
     if (!position) return;
-    const pin = createReviewMapPin({ id, name, reviews });
-    const marker = markers.get(markerId) || new AdvancedMarkerElement({ map, position });
+    const previous = markers.get(markerId);
+    const pin = createReviewMapPin({ id, name, provider });
+    if (previous?.pin === selectedReviewPin) closeMapReviews();
+    if (!pin) {
+      if (previous) {
+        previous.marker.map = null;
+        markers.delete(markerId);
+        updateMapReviewKey(markers);
+      }
+      return;
+    }
+    const marker = previous?.marker || new AdvancedMarkerElement({ map, position });
     marker.position = position;
     marker.zIndex = pin.tagName === "BUTTON" ? 5 : 3;
     marker.replaceChildren(pin);
-    markers.set(markerId, marker);
+    markers.set(markerId, { marker, name, pin });
+    updateMapReviewKey(markers);
   }
 
   document.addEventListener("review-place-posted", async ({ detail: place }) => {
@@ -345,11 +383,17 @@ async function googleReviewPins(maps, map, AdvancedMarkerElement) {
     const position = place.location || await googleStoredLocation(place.id);
     if (!position) return;
     closeMapReviews();
-    const reviews = getReviewMapPlaces("google").get(String(place.id))?.reviews;
-    addPin({ id: place.id, name: place.place_name, position, provider: "google", reviews });
+    if (!getReviewMapPlaces("google").has(String(place.id))) return;
+    addPin({ id: String(place.id), name: place.place_name, position, provider: "google" });
     centeredOnNewReview = true;
     map.setZoom(Math.max(map.getZoom(), 15));
     map.setCenter(position);
+  });
+  document.addEventListener("review-place-deleted", ({ detail: review }) => {
+    const provider = review.placeProvider || "kakao";
+    const id = String(review.placeId);
+    const previous = markers.get(provider + ":" + id);
+    if (previous) addPin({ id, provider, name: previous.name, position: previous.marker.position });
   });
 
   const legacy = getReviewMapPlaces();
@@ -362,25 +406,25 @@ async function googleReviewPins(maps, map, AdvancedMarkerElement) {
       const lat = Number(result.y);
       const lng = Number(result.x);
       if (!result.y || !result.x || !Number.isFinite(lat) || !Number.isFinite(lng)) return;
-      addPin({ id: place.id, name: result.place_name, position: { lat, lng }, provider: "kakao", reviews: place.reviews });
+      addPin({ id: place.id, name: result.place_name, position: { lat, lng }, provider: "kakao" });
       showReviewPlaceName(result);
     }));
   });
   const googlePlaces = getReviewMapPlaces("google");
-  const googleLoad = maps.importLibrary("places").then(() => Promise.all([...googlePlaces.values()].map(async ({ id, query, reviews }) => {
+  const googleLoad = maps.importLibrary("places").then(() => Promise.all([...googlePlaces.values()].map(async ({ id, query }) => {
     const position = await googleStoredLocation(id);
-    if (!markers.has("google:" + id)) addPin({ id, name: query, position, provider: "google", reviews });
+    if (!markers.has("google:" + id)) addPin({ id, name: query, position, provider: "google" });
   })));
   await Promise.allSettled([legacyLoad, googleLoad]);
   if (centeredOnNewReview || searchPosition || !markers.size) return;
   if (markers.size === 1) {
-    map.setCenter(markers.values().next().value.position);
+    map.setCenter(markers.values().next().value.marker.position);
     return;
   }
   const { LatLngBounds } = await maps.importLibrary("core");
   if (centeredOnNewReview || searchPosition) return;
   const bounds = new LatLngBounds();
-  for (const marker of markers.values()) bounds.extend(marker.position);
+  for (const { marker } of markers.values()) bounds.extend(marker.position);
   map.fitBounds(bounds, 48);
 }
 

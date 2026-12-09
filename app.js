@@ -49,6 +49,7 @@ const reviewTemplate = byId("review-template");
 const commentTemplate = byId("comment-template");
 const reviewDialog = byId("review-dialog");
 const photoDialog = byId("photo-dialog");
+const deleteDialog = byId("delete-dialog");
 const reviewForm = byId("review-form");
 const ratingOptions = byId("review-rating-options");
 const ratingStars = byId("review-rating-stars");
@@ -74,6 +75,7 @@ let restaurantSearchTimer;
 let restaurantSearchVersion = 0;
 let selectedReviewPlace = null;
 const reviewPlaceNames = new Map();
+let pendingDeletion = null;
 
 function kakaoPlaceUrl(placeId) {
   return /^\d+$/.test(placeId) ? "https://place.map.kakao.com/" + placeId : "";
@@ -237,6 +239,78 @@ function saveChanges(update) {
   saved = updateSaved(update);
 }
 
+function confirmDeletion(title, description, remove) {
+  byId("delete-title").textContent = title;
+  byId("delete-description").textContent = description;
+  pendingDeletion = remove;
+  deleteDialog.showModal();
+}
+
+byId("delete-confirm").addEventListener("click", () => {
+  const remove = pendingDeletion;
+  deleteDialog.close();
+  remove?.();
+});
+deleteDialog.addEventListener("close", () => {
+  if (!deleteDialog.open) pendingDeletion = null;
+});
+
+function withoutEntry(records, id) {
+  const remaining = { ...records };
+  delete remaining[id];
+  return remaining;
+}
+
+function reviewExists(state, reviewId) {
+  return state.posts.some((review) => review.id === reviewId) || catalog.some((review) => review.id === reviewId);
+}
+
+function savedReviewComments(state, reviewId) {
+  return [
+    ...(state.replies[reviewId] || []).map((text, index) => ({ id: `staff-${index}`, author: "crew", text })),
+    ...(state.comments?.[reviewId] || []).map((comment, index) => ({ ...comment, id: comment.id ?? `saved-${index}` })),
+  ];
+}
+
+function reviewComments(state, reviewId) {
+  return [
+    ...(initialReplies[reviewId] || []).map((text, index) => ({ id: `example-${index}`, author: "crew", text, example: true })),
+    ...savedReviewComments(state, reviewId),
+  ];
+}
+
+function deleteReview(review, error) {
+  error.textContent = "";
+  try {
+    saveChanges((state) => {
+      if (!activeAccount || !state.posts.some((post) => post.id === review.id && post.author === activeAccount)) {
+        throw new Error("Review unavailable");
+      }
+      return {
+        ...state,
+        posts: state.posts.filter((post) => post.id !== review.id),
+        replies: withoutEntry(state.replies, review.id),
+        comments: withoutEntry(state.comments, review.id),
+        likes: withoutEntry(state.likes, review.id),
+        commentLikes: withoutEntry(state.commentLikes, review.id),
+      };
+    });
+  } catch {
+    error.textContent = "후기를 삭제하지 못했어요. 새로고침 후 다시 시도해 주세요.";
+    return;
+  }
+  if (isReviewPage) {
+    window.location.replace("./#reviews-title");
+    return;
+  }
+  openCommentForms.delete(review.id);
+  replyTargets.delete(review.id);
+  if (review.placeId) document.dispatchEvent(new CustomEvent("review-place-deleted", { detail: review }));
+  render();
+  byId("reviews-title").focus();
+  announce.textContent = "후기를 삭제했어요.";
+}
+
 function showPhoto(src) {
   byId("large-photo").src = src;
   photoDialog.showModal();
@@ -267,6 +341,10 @@ function bindReviewHeart(button, reviewId, error, commentId = null) {
     error.textContent = "";
     try {
       saveChanges((state) => {
+        if (!reviewExists(state, reviewId) ||
+          (commentId && !reviewComments(state, reviewId).some((comment) => comment.id === commentId && !comment.deleted))) {
+          throw new Error("Reaction target unavailable");
+        }
         const previous = getLikes(state);
         const next = previous.includes(account) ? previous.filter((id) => id !== account) : [...previous, account];
         if (commentId) {
@@ -308,32 +386,80 @@ function setupReviewDiscussion(card, reviewId) {
   commentButton.setAttribute("aria-controls", commentForm.id);
   if (activeAccount) avatar(commentForm.querySelector(".comment-avatar"), displayProfile(activeAccount), "mini");
 
-  function renderComment(comment) {
+  function removeComment(comment, isReply) {
+    error.textContent = "";
+    try {
+      saveChanges((state) => {
+        const current = savedReviewComments(state, reviewId);
+        const target = current.find((entry) => entry.id === comment.id);
+        if (!activeAccount || !target || target.deleted || target.author !== activeAccount || !reviewExists(state, reviewId)) {
+          throw new Error("Comment unavailable");
+        }
+        const parents = new Set(current.filter((entry) => !entry.deleted && entry.id !== target.id).map((entry) => entry.parentId));
+        const remaining = current
+          .map((entry) => entry.id === target.id ? { id: entry.id, deleted: true } : entry)
+          .filter((entry) => !entry.deleted || parents.has(entry.id));
+        return {
+          ...state,
+          replies: withoutEntry(state.replies, reviewId),
+          comments: { ...state.comments, [reviewId]: remaining },
+          commentLikes: { ...state.commentLikes, [reviewId]: withoutEntry(state.commentLikes?.[reviewId], target.id) },
+        };
+      });
+    } catch {
+      error.textContent = "댓글을 삭제하지 못했어요. 새로고침 후 다시 시도해 주세요.";
+      return;
+    }
+    if (replyTargets.get(reviewId) === comment.id) replyTargets.delete(reviewId);
+    renderComments();
+    updateCommentPanel();
+    commentButton.focus();
+    announce.textContent = isReply ? "답글을 삭제했어요." : "댓글을 삭제했어요.";
+  }
+
+  function renderComment(comment, hasReplies) {
     const row = commentTemplate.content.firstElementChild.cloneNode(true);
+    if (comment.deleted) {
+      row.classList.add("comment-deleted");
+      row.querySelector(".avatar").hidden = true;
+      row.querySelector(".comment-controls").hidden = true;
+      row.querySelector(".comment-like").hidden = true;
+      row.querySelector(".comment-text").textContent = "삭제된 댓글입니다.";
+      return row;
+    }
     avatar(row.querySelector(".avatar"), displayProfile(comment.author), "mini");
     row.querySelector(".comment-author").textContent = commentAuthorName(comment.author);
     row.querySelector(".comment-text").textContent = comment.text;
     const replyTo = commentsById.get(comment.replyToId);
-    if (replyTo && replyTo.id !== comment.parentId) {
+    if (replyTo && !replyTo.deleted && replyTo.id !== comment.parentId) {
       const mention = row.querySelector(".comment-mention");
       mention.textContent = `@${commentAuthorName(replyTo.author)} `;
       mention.hidden = false;
     }
     row.querySelector(".comment-reply").addEventListener("click", () => openComposer(comment.id));
     bindReviewHeart(row.querySelector(".comment-like"), reviewId, error, comment.id);
+    if (activeAccount && activeAccount === comment.author && !comment.example) {
+      const remove = row.querySelector(".comment-delete");
+      const isReply = Boolean(comment.parentId);
+      const label = isReply ? "답글 삭제" : "댓글 삭제";
+      remove.hidden = false;
+      remove.textContent = label;
+      remove.addEventListener("click", () => confirmDeletion(
+        label,
+        hasReplies ? "댓글 내용을 삭제하고 이 댓글에 달린 답글은 남겨요." : "삭제한 내용은 복구할 수 없어요.",
+        () => removeComment(comment, isReply),
+      ));
+    }
     return row;
   }
 
   function renderComments() {
-    const comments = [
-      ...(initialReplies[reviewId] || []).map((text, index) => ({ id: `example-${index}`, author: "crew", text })),
-      ...(saved.replies[reviewId] || []).map((text, index) => ({ id: `staff-${index}`, author: "crew", text })),
-      ...(saved.comments?.[reviewId] || []).map((comment, index) => ({ ...comment, id: comment.id ?? `saved-${index}` })),
-    ];
+    const comments = reviewComments(saved, reviewId);
     commentsById = new Map(comments.map((comment) => [comment.id, comment]));
     const roots = new Map();
+    const parents = new Set(comments.map((comment) => comment.parentId));
     for (const comment of comments) {
-      if (!commentsById.has(comment.parentId)) roots.set(comment.id, renderComment(comment));
+      if (!commentsById.has(comment.parentId)) roots.set(comment.id, renderComment(comment, parents.has(comment.id)));
     }
     for (const comment of comments) {
       const parent = roots.get(comment.parentId);
@@ -342,8 +468,9 @@ function setupReviewDiscussion(card, reviewId) {
       replies.append(renderComment(comment));
       replies.hidden = false;
     }
-    commentCount.textContent = comments.length;
-    commentButton.setAttribute("aria-label", `댓글 달기, 댓글 ${comments.length}개`);
+    const activeComments = comments.filter((comment) => !comment.deleted).length;
+    commentCount.textContent = activeComments;
+    commentButton.setAttribute("aria-label", `댓글 달기, 댓글 ${activeComments}개`);
     commentList.hidden = roots.size === 0;
     commentList.replaceChildren(...roots.values());
   }
@@ -393,10 +520,16 @@ function setupReviewDiscussion(card, reviewId) {
       comment.replyToId = replyTo.id;
     }
     try {
-      saveChanges((state) => ({
-        ...state,
-        comments: { ...state.comments, [reviewId]: [...(state.comments?.[reviewId] || []), comment] },
-      }));
+      saveChanges((state) => {
+        if (!reviewExists(state, reviewId) ||
+          (replyTo && !reviewComments(state, reviewId).some((entry) => entry.id === replyTo.id && !entry.deleted))) {
+          throw new Error("Reply target unavailable");
+        }
+        return {
+          ...state,
+          comments: { ...state.comments, [reviewId]: [...(state.comments?.[reviewId] || []), comment] },
+        };
+      });
     } catch {
       commentError.textContent = "댓글을 저장하지 못했어요. 다시 시도해 주세요.";
       return;
@@ -469,6 +602,15 @@ function renderReview(review) {
   gallery.hidden = review.photos.length === 0;
 
   setupReviewDiscussion(card, review.id);
+  if (activeAccount === review.author && saved.posts.some((post) => post.id === review.id)) {
+    const remove = card.querySelector(".review-delete");
+    remove.hidden = false;
+    remove.addEventListener("click", () => confirmDeletion(
+      "후기 삭제",
+      "이 후기와 사진, 하트, 댓글이 함께 삭제돼요.",
+      () => deleteReview(review, card.querySelector(".review-action-error")),
+    ));
+  }
   return card;
 }
 
