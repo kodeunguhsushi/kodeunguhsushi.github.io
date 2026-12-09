@@ -445,16 +445,10 @@ function render() {
   byId("login-label").hidden = signedIn;
   headerAvatar.hidden = !signedIn;
   accountTrigger.classList.toggle("signed-in", signedIn);
-  byId("profile-sidebar").hidden = !signedIn || isReviewPage;
-  byId("workspace").classList.toggle("guest", !signedIn || isReviewPage);
   if (signedIn) {
     const profile = displayProfile(activeAccount);
     avatar(headerAvatar, profile);
     accountTrigger.setAttribute("aria-label", profile.name + " 프로필 열기");
-    byId("profile-name").textContent = profile.name;
-    byId("profile-role").textContent = staff ? "운영진 보기" : "참가자 보기";
-    renderBirthday(byId("profile-birthday"), profile.birthday);
-    avatar(byId("profile-avatar"), profile);
   } else {
     accountTrigger.setAttribute("aria-label", "로그인");
     headerAvatar.replaceChildren();
@@ -489,6 +483,8 @@ function clearProfilePreview() {
 }
 
 byId("edit-profile").addEventListener("click", () => {
+  accountDialog.close();
+  accountTrigger.focus();
   profileForm.reset();
   profileNameInput.value = displayProfile(activeAccount).name;
   profileError.textContent = "";
@@ -684,7 +680,7 @@ reviewDialog.addEventListener("cancel", (event) => {
 if (isReviewPage) {
   byId("site-hero").hidden = true;
   byId("review-page-back").hidden = false;
-  byId("workspace").classList.add("review-page");
+  byId("reviews").classList.add("review-page");
   byId("review-section-head").classList.add("sr-only");
 }
 render();

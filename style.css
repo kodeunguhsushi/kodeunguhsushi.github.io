@@ -68,10 +68,7 @@ button:disabled { cursor: progress; opacity: .65; }
 .hero-intro { margin-top: 16px; color: var(--muted); word-break: keep-all; }
 .review-area { padding-block: 30px 50px; }
 .sample-note { margin-bottom: 18px; font-size: .82rem; color: var(--muted); }
-.workspace { display: grid; grid-template-columns: minmax(205px, 235px) minmax(0, 1fr); gap: 24px; align-items: start; }
-.workspace.guest { grid-template-columns: 1fr; }
-.profile, .review, .empty { background: var(--panel); border: 1px solid var(--rule); border-radius: 16px; }
-.profile { padding: 20px; }
+.review, .empty { background: var(--panel); border: 1px solid var(--rule); border-radius: 16px; }
 .small-label { color: var(--accent-ink); font-weight: 800; font-size: .875rem; }
 .profile-identity { gap: 11px; margin: 13px 0 16px; }
 .profile-identity strong { display: block; font-size: 1.12rem; overflow-wrap: anywhere; }
@@ -229,8 +226,6 @@ dialog input, dialog textarea { margin-top: 4px; }
   .hero h1 { font-size: clamp(2.15rem, 9.4vw, 3.55rem); }
   .hero-intro { margin-top: 8px; font-size: .9rem; }
   .review-area { padding-block: 23px 36px; }
-  .workspace { grid-template-columns: 1fr; gap: 17px; }
-  .profile { padding: 15px; }
   .profile-identity { margin: 7px 0 10px; }
 }
 @media (max-width: 430px) {

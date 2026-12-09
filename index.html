@@ -12,11 +12,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..900&amp;display=swap">
   <link rel="stylesheet" href="./maplibre-gl.css">
-  <link rel="stylesheet" href="./style.css?v=comment-replies">
+  <link rel="stylesheet" href="./style.css?v=account-profile">
   <script src="./kakao-maps.js" data-kakao-maps-key="9cca2c91d44d347af6a253d596c06b08" defer></script>
   <script src="./google-maps.js?v=map-search" data-google-maps-key="AIzaSyAsbT01iz8ZkPuL5cWgd87Yfi_LML6bKAY" data-google-map-id="b03e394f5cefa157fd13182b" defer></script>
   <script src="./profile-data.js" defer></script>
-  <script src="./app.js?v=comment-replies" defer></script>
+  <script src="./app.js?v=account-profile" defer></script>
   <script src="./maplibre-gl.js" defer></script>
   <script src="./banner-map.js?v=review-detail" defer></script>
 </head>
@@ -63,35 +63,21 @@
     <div class="frame review-area">
       <a class="review-page-back" id="review-page-back" href="./#reviews-title" hidden>← 전체 후기</a>
       <p class="sample-note">체험용 예시입니다. 후기, 사진, 하트와 댓글은 이 브라우저에만 저장됩니다.</p>
-      <div class="workspace guest" id="workspace">
-        <aside class="profile" id="profile-sidebar" aria-labelledby="profile-title" hidden>
-          <p class="small-label" id="profile-title">체험 프로필</p>
-          <div class="profile-identity">
-            <span class="avatar" id="profile-avatar" aria-hidden="true"></span>
-            <div>
-              <strong id="profile-name"></strong>
-              <p id="profile-role" class="muted"></p>
-              <p id="profile-birthday" class="muted" hidden></p>
-            </div>
+      <section class="reviews" id="reviews" aria-labelledby="reviews-title">
+        <div class="section-head" id="review-section-head">
+          <div>
+            <p class="small-label" id="review-count"></p>
+            <h2 id="reviews-title">전체 후기</h2>
           </div>
-          <button class="secondary" type="button" id="edit-profile">프로필 편집</button>
-        </aside>
-        <section class="reviews" aria-labelledby="reviews-title">
-          <div class="section-head" id="review-section-head">
-            <div>
-              <p class="small-label" id="review-count"></p>
-              <h2 id="reviews-title">전체 후기</h2>
-            </div>
-            <button class="primary" type="button" id="new-review" hidden>후기 작성</button>
-          </div>
-          <div class="review-view" id="review-view" role="group" aria-label="후기 모아 보기" hidden>
-            <button type="button" data-view="all" aria-pressed="true">전체 후기</button>
-            <button type="button" data-view="mine" aria-pressed="false">내 후기</button>
-          </div>
-          <p class="empty" id="empty" hidden>첫 후기를 남겨 보세요.</p>
-          <div id="review-list"></div>
-        </section>
-      </div>
+          <button class="primary" type="button" id="new-review" hidden>후기 작성</button>
+        </div>
+        <div class="review-view" id="review-view" role="group" aria-label="후기 모아 보기" hidden>
+          <button type="button" data-view="all" aria-pressed="true">전체 후기</button>
+          <button type="button" data-view="mine" aria-pressed="false">내 후기</button>
+        </div>
+        <p class="empty" id="empty" hidden>첫 후기를 남겨 보세요.</p>
+        <div id="review-list"></div>
+      </section>
       <p id="announcement" class="sr-only" role="status"></p>
     </div>
   </main>
@@ -114,7 +100,10 @@
           <p class="muted" id="account-profile-birthday" hidden></p>
         </div>
       </div>
-      <button type="button" class="secondary" id="sign-out">로그아웃</button>
+      <div class="account-actions">
+        <button type="button" class="primary" id="edit-profile">프로필 편집</button>
+        <button type="button" class="secondary" id="sign-out">로그아웃</button>
+      </div>
     </div>
   </dialog>
   <template id="account-option-template">
