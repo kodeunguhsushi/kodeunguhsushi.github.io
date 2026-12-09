@@ -12,13 +12,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..900&amp;display=swap">
   <link rel="stylesheet" href="./maplibre-gl.css">
-  <link rel="stylesheet" href="./style.css?v=custom-categories">
+  <link rel="stylesheet" href="./style.css?v=category-menu">
   <script src="./kakao-maps.js" data-kakao-maps-key="9cca2c91d44d347af6a253d596c06b08" defer></script>
   <script src="./google-maps.js?v=map-search" data-google-maps-key="AIzaSyAsbT01iz8ZkPuL5cWgd87Yfi_LML6bKAY" data-google-map-id="b03e394f5cefa157fd13182b" defer></script>
   <script src="./profile-data.js" defer></script>
-  <script src="./app.js?v=custom-categories" defer></script>
+  <script src="./app.js?v=category-menu" defer></script>
   <script src="./maplibre-gl.js" defer></script>
-  <script src="./banner-map.js?v=custom-categories" defer></script>
+  <script src="./banner-map.js?v=category-menu" defer></script>
 </head>
 <body>
   <header class="top">
@@ -53,7 +53,6 @@
           </div>
           <div class="map-category-controls" id="map-category-controls" hidden>
             <div class="map-category-filters" id="map-category-filters" role="group" aria-label="지도 카테고리 필터"></div>
-            <button class="map-category-register" id="map-category-register" type="button" aria-haspopup="dialog">카테고리 등록</button>
           </div>
           <div class="map-canvas">
             <div class="hero-map" id="banner-map" inert></div>
@@ -161,8 +160,11 @@
       <div class="google-place-selection" id="review-selected-place" hidden></div>
       <div class="place-results" id="review-restaurant-results" role="region" aria-label="구글맵 상점 검색 결과" hidden></div>
       <label for="review-category">카테고리 <span class="muted">선택</span></label>
-      <input id="review-category" name="category" list="review-category-options" maxlength="30" placeholder="카테고리 입력 또는 선택" autocomplete="off">
-      <datalist id="review-category-options"></datalist>
+      <select id="review-category" name="category">
+        <option>미분류</option>
+        <option>일식</option>
+        <option>카테고리 등록</option>
+      </select>
       <fieldset class="review-rating-field">
         <legend>별점 <span class="muted">선택</span></legend>
         <div class="review-rating-row">

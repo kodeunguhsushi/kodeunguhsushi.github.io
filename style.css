@@ -60,7 +60,6 @@ button:disabled { cursor: progress; opacity: .65; }
 .map-category-controls button:hover { background: var(--accent-light); }
 .map-category-filters button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--panel); }
 .map-category-filters button:focus-visible { outline-offset: -2px; }
-.map-category-controls .map-category-register { border-color: #bed5fa; background: var(--accent-light); color: var(--accent-ink); }
 .map-category-status { padding: 8px 14px; border-top: 1px solid var(--rule); color: var(--muted); font-size: .85rem; }
 .map-canvas { position: relative; flex: 1; min-height: clamp(350px, 34vw, 420px); background: #e6edf5; }
 .hero-map { position: absolute; inset: 0; isolation: isolate; }
@@ -216,6 +215,7 @@ dialog::backdrop { background: #14213577; }
 .dialog-head { margin-bottom: 10px; }
 dialog label { margin-top: 10px; }
 dialog input, dialog textarea { margin-top: 4px; }
+#review-category { width: 100%; min-height: 44px; margin-top: 4px; padding: 7px 10px; border: 1px solid var(--field); border-radius: 8px; background: var(--panel); color: var(--ink); font: inherit; }
 .review-rating-field { min-width: 0; margin: 12px 0 0; padding: 0; border: 0; }
 .review-rating-field legend { padding: 0; font-size: .9rem; font-weight: 750; }
 .review-rating-row, .review-rating-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; }

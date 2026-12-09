@@ -17,6 +17,8 @@ const presetReviewCategories = new Map([
   ["other", "기타"],
 ]);
 const noReviewCategory = "미분류";
+const defaultReviewCategory = "일식";
+const registerCategoryOption = "카테고리 등록";
 
 const catalog = [
   {
@@ -69,7 +71,10 @@ const deleteDialog = byId("delete-dialog");
 const reviewForm = byId("review-form");
 const reviewBodyInput = byId("review-body");
 const reviewCategoryInput = byId("review-category");
-const reviewCategorySuggestions = byId("review-category-options");
+const categoryDialog = byId("category-dialog");
+const categoryRegisterForm = byId("category-register-form");
+const categoryRegisterName = byId("new-category-name");
+const categoryRegisterError = byId("category-register-error");
 const reviewSubmit = reviewForm.querySelector("[type=submit]");
 const reviewClose = reviewForm.querySelector("[data-close]");
 const ratingOptions = byId("review-rating-options");
@@ -96,6 +101,7 @@ let profilePreviewUrl = "";
 let restaurantSearchTimer;
 let restaurantSearchVersion = 0;
 let selectedReviewPlace = null;
+let selectedReviewCategory = noReviewCategory;
 let editingReview = null;
 const reviewPlaceNames = new Map();
 let pendingDeletion = null;
@@ -140,20 +146,22 @@ function reviewCategoryName(review) {
 }
 
 function reservedReviewCategory(name) {
-  return name === "전체" || name === "카테고리 등록";
+  return name === "전체" || name === registerCategoryOption;
 }
 
 function rankedReviewCategories(state = saved) {
   const categories = new Map();
-  function add(name, count = 0) {
+  function add(name) {
     const key = reviewCategoryKey(name);
     if (!key || name === noReviewCategory || reservedReviewCategory(name)) return;
     if (!categories.has(key)) categories.set(key, { key, name, count: 0 });
-    categories.get(key).count += count;
   }
-  for (const name of presetReviewCategories.values()) add(name);
+  add(defaultReviewCategory);
   for (const name of state.registeredReviewCategories || []) add(normalizeReviewCategory(name));
-  for (const review of state.posts) add(reviewCategoryName(review), 1);
+  for (const review of state.posts) {
+    const category = categories.get(reviewCategoryKey(reviewCategoryName(review)));
+    if (category) category.count++;
+  }
   return [...categories.values()].sort((left, right) => right.count - left.count);
 }
 
@@ -164,6 +172,48 @@ function rememberReviewCategory(state, name) {
   const registeredReviewCategories = [...(state.registeredReviewCategories || []), name];
   return { state: { ...state, registeredReviewCategories }, name };
 }
+
+function showReviewCategoryOptions(category) {
+  const categories = [noReviewCategory, ...rankedReviewCategories(readSaved()).map(({ name }) => name)];
+  if (!categories.includes(category)) categories.push(category);
+  categories.push(registerCategoryOption);
+  reviewCategoryInput.replaceChildren(...categories.map((name) => new Option(name, name)));
+  reviewCategoryInput.value = category;
+  selectedReviewCategory = category;
+}
+
+reviewCategoryInput.addEventListener("change", () => {
+  if (reviewCategoryInput.value !== registerCategoryOption) {
+    selectedReviewCategory = reviewCategoryInput.value;
+    return;
+  }
+  reviewCategoryInput.value = selectedReviewCategory;
+  categoryRegisterForm.reset();
+  categoryRegisterError.textContent = "";
+  categoryDialog.showModal();
+});
+
+categoryRegisterForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const name = normalizeReviewCategory(categoryRegisterName.value);
+  if (!name || reservedReviewCategory(name)) {
+    categoryRegisterError.textContent = "사용할 카테고리 이름을 입력해 주세요.";
+    categoryRegisterName.focus();
+    return;
+  }
+  let registered;
+  try {
+    saveChanges((state) => {
+      registered = rememberReviewCategory(state, name);
+      return registered.state;
+    });
+  } catch {
+    categoryRegisterError.textContent = "카테고리를 저장하지 못했어요. 다시 시도해 주세요.";
+    return;
+  }
+  categoryDialog.close();
+  showReviewCategoryOptions(registered.name || noReviewCategory);
+});
 
 function updateRatingPicker() {
   const rating = Number(ratingOptions.querySelector(":checked")?.value ?? 0);
@@ -877,10 +927,7 @@ function renderReviewPhotoPreviews() {
 
 function openReviewForm(review = null) {
   reviewForm.reset();
-  reviewCategorySuggestions.replaceChildren(
-    new Option(noReviewCategory, noReviewCategory),
-    ...rankedReviewCategories(readSaved()).map(({ name }) => new Option(name, name)),
-  );
+  showReviewCategoryOptions(review ? reviewCategoryName(review) : noReviewCategory);
   editingReview = review ? { review, photos: [...review.photos] } : null;
   selectedReviewPlace = null;
   clearRestaurantResults();
@@ -890,8 +937,6 @@ function openReviewForm(review = null) {
   if (review) {
     restaurantInput.value = review.placeQuery || review.restaurant || "";
     reviewBodyInput.value = review.body || "";
-    const category = reviewCategoryName(review);
-    reviewCategoryInput.value = category === noReviewCategory ? "" : category;
     const originalRating = isReviewRating(review.rating) && ratingOptions.querySelector(`input[value="${review.rating}"]`);
     if (originalRating) originalRating.checked = true;
   }
@@ -1018,6 +1063,7 @@ reviewForm.addEventListener("submit", async (event) => {
   const updates = {
     body,
     category: undefined,
+    categoryName: category === noReviewCategory ? undefined : category,
     photos: [...keptPhotos, ...photos],
     rating: isReviewRating(rating) ? rating : undefined,
     restaurant: undefined,
@@ -1039,19 +1085,17 @@ reviewForm.addEventListener("submit", async (event) => {
   let staleReview = false;
   try {
     saveChanges((state) => {
-      const registered = rememberReviewCategory(state, category);
-      const changes = { ...updates, categoryName: registered.name };
       if (!previous) {
-        const review = { id: crypto.randomUUID(), author, date: new Date().toISOString(), ...changes };
-        return { ...registered.state, posts: [review, ...state.posts] };
+        const review = { id: crypto.randomUUID(), author, date: new Date().toISOString(), ...updates };
+        return { ...state, posts: [review, ...state.posts] };
       }
       const current = state.posts.find((post) => post.id === previous.id && post.author === author);
       if (!current || JSON.stringify(current) !== JSON.stringify(previous)) {
         staleReview = true;
         throw new Error("Review changed");
       }
-      const posts = state.posts.map((post) => post === current ? { ...current, ...changes } : post);
-      return { ...registered.state, posts };
+      const posts = state.posts.map((post) => post === current ? { ...current, ...updates } : post);
+      return { ...state, posts };
     });
   } catch {
     error.textContent = staleReview

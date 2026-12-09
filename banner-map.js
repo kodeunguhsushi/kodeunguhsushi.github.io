@@ -190,17 +190,26 @@ function setupReviewCategoryFilters(pins, showPin, framePins) {
   let active = "";
   let ready = false;
   const buttons = new Map();
-  const registerDialog = document.querySelector("#category-dialog");
-  const registerForm = document.querySelector("#category-register-form");
-  const registerName = document.querySelector("#new-category-name");
-  const registerError = document.querySelector("#category-register-error");
 
   function renderFilters() {
+    const mappedCategories = new Set(saved.posts
+      .filter((review) => review.placeId && review.placeQuery)
+      .map((review) => reviewCategoryKey(reviewCategoryName(review))));
     const categories = [
       { key: "", name: "전체" },
-      ...rankedReviewCategories(),
-      { key: reviewCategoryKey(noReviewCategory), name: noReviewCategory },
+      ...rankedReviewCategories().filter(({ key, name }) => name === defaultReviewCategory || mappedCategories.has(key)),
     ];
+    const categoryKeys = new Set(categories.map(({ key }) => key));
+    for (const [key, button] of buttons) {
+      if (categoryKeys.has(key)) continue;
+      button.remove();
+      buttons.delete(key);
+    }
+    if (!categoryKeys.has(active)) {
+      active = "";
+      closeMapReviews();
+      refresh();
+    }
     for (const { key, name } of categories) {
       if (!buttons.has(key)) {
         const button = document.createElement("button");
@@ -226,30 +235,6 @@ function setupReviewCategoryFilters(pins, showPin, framePins) {
   renderFilters();
   document.querySelector("#map-category-controls").hidden = false;
   document.addEventListener("review-categories-changed", renderFilters);
-
-  document.querySelector("#map-category-register").addEventListener("click", () => {
-    registerForm.reset();
-    registerError.textContent = "";
-    registerDialog.showModal();
-  });
-  registerForm.addEventListener("submit", (event) => {
-    event.preventDefault();
-    const name = normalizeReviewCategory(registerName.value);
-    if (!name || reservedReviewCategory(name)) {
-      registerError.textContent = "사용할 카테고리 이름을 입력해 주세요.";
-      registerName.focus();
-      return;
-    }
-    try {
-      saveChanges((state) => rememberReviewCategory(state, name).state);
-    } catch {
-      registerError.textContent = "카테고리를 저장하지 못했어요. 다시 시도해 주세요.";
-      return;
-    }
-    registerDialog.close();
-    renderFilters();
-    buttons.get(reviewCategoryKey(name))?.focus();
-  });
 
   function refresh(frame = false) {
     const visiblePins = [];
