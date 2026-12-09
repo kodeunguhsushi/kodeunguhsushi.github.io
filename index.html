@@ -12,13 +12,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..900&amp;display=swap">
   <link rel="stylesheet" href="./maplibre-gl.css">
-  <link rel="stylesheet" href="./style.css?v=review-delete">
+  <link rel="stylesheet" href="./style.css?v=review-edit">
   <script src="./kakao-maps.js" data-kakao-maps-key="9cca2c91d44d347af6a253d596c06b08" defer></script>
   <script src="./google-maps.js?v=map-search" data-google-maps-key="AIzaSyAsbT01iz8ZkPuL5cWgd87Yfi_LML6bKAY" data-google-map-id="b03e394f5cefa157fd13182b" defer></script>
   <script src="./profile-data.js" defer></script>
-  <script src="./app.js?v=review-delete" defer></script>
+  <script src="./app.js?v=review-edit" defer></script>
   <script src="./maplibre-gl.js" defer></script>
-  <script src="./banner-map.js?v=review-delete" defer></script>
+  <script src="./banner-map.js?v=review-edit" defer></script>
 </head>
 <body>
   <header class="top">
@@ -165,6 +165,7 @@
       <label for="review-body">후기</label>
       <textarea id="review-body" name="body" rows="4" maxlength="1200" placeholder="먹어 본 메뉴와 다시 가고 싶은 이유를 남겨 보세요." required></textarea>
       <label for="review-images">사진 <span class="muted">선택 · 최대 3장</span></label>
+      <ul class="review-photo-previews" id="review-photo-previews" aria-label="등록된 후기 사진" hidden></ul>
       <input type="file" id="review-images" accept="image/jpeg,image/png,image/webp" multiple>
       <p class="error" id="review-error" role="alert"></p>
       <button class="primary" type="submit">후기 올리기</button>
@@ -198,10 +199,13 @@
         <div class="review-actions">
           <button class="review-like" type="button" aria-label="하트 0개" aria-pressed="false"><span class="heart-icon" aria-hidden="true"></span><span class="like-count">0</span></button>
           <button class="comment-open" type="button" aria-label="댓글 달기, 댓글 0개" aria-expanded="false"><span class="comment-icon" aria-hidden="true"></span><span class="comment-count">0</span></button>
-          <button class="review-delete" type="button" hidden>후기 삭제</button>
         </div>
         <p class="error review-action-error" role="alert"></p>
         <p class="review-body"></p>
+        <div class="review-owner-actions" hidden>
+          <button class="secondary review-edit" type="button" aria-label="후기 수정">수정</button>
+          <button class="secondary review-delete" type="button" aria-label="후기 삭제">삭제</button>
+        </div>
         <section class="discussion" aria-label="댓글" hidden>
           <ul class="comment-list" aria-label="댓글 목록" hidden></ul>
           <form class="comment-form" hidden>

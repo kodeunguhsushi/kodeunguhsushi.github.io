@@ -51,6 +51,9 @@ const reviewDialog = byId("review-dialog");
 const photoDialog = byId("photo-dialog");
 const deleteDialog = byId("delete-dialog");
 const reviewForm = byId("review-form");
+const reviewBodyInput = byId("review-body");
+const reviewSubmit = reviewForm.querySelector("[type=submit]");
+const reviewClose = reviewForm.querySelector("[data-close]");
 const ratingOptions = byId("review-rating-options");
 const ratingStars = byId("review-rating-stars");
 const ratingValue = byId("review-rating-value");
@@ -68,12 +71,14 @@ const profilePictureInput = byId("profile-picture");
 const profilePreview = byId("profile-preview");
 const profileError = byId("profile-error");
 const photoInput = byId("review-images");
+const reviewPhotoPreviews = byId("review-photo-previews");
 const announce = byId("announcement");
 const formatter = new Intl.DateTimeFormat("ko-KR", { dateStyle: "medium", timeZone: "Asia/Seoul" });
 let profilePreviewUrl = "";
 let restaurantSearchTimer;
 let restaurantSearchVersion = 0;
 let selectedReviewPlace = null;
+let editingReview = null;
 const reviewPlaceNames = new Map();
 let pendingDeletion = null;
 
@@ -195,7 +200,7 @@ async function searchRestaurants() {
         place: { id: place.id, location: place.location, place_name: query, provider: "google" },
       };
       clearRestaurantResults();
-      restaurantSearchStatus.textContent = "후기를 올리면 지도에 표시돼요.";
+      restaurantSearchStatus.textContent = editingReview ? "저장하면 선택한 가게가 지도에 표시돼요." : "후기를 올리면 지도에 표시돼요.";
       restaurantDetailLink.href = googlePlaceUrl(place.id, query);
       restaurantDetailLink.hidden = false;
       restaurantSelection.append(googlePlaceDetails(place.id, ["name", "address", "media", "rating", "attribution"]));
@@ -299,16 +304,7 @@ function deleteReview(review, error) {
     error.textContent = "후기를 삭제하지 못했어요. 새로고침 후 다시 시도해 주세요.";
     return;
   }
-  if (isReviewPage) {
-    window.location.replace("./#reviews-title");
-    return;
-  }
-  openCommentForms.delete(review.id);
-  replyTargets.delete(review.id);
-  if (review.placeId) document.dispatchEvent(new CustomEvent("review-place-deleted", { detail: review }));
-  render();
-  byId("reviews-title").focus();
-  announce.textContent = "후기를 삭제했어요.";
+  window.location.replace("./#reviews-title");
 }
 
 function showPhoto(src) {
@@ -602,9 +598,10 @@ function renderReview(review) {
   gallery.hidden = review.photos.length === 0;
 
   setupReviewDiscussion(card, review.id);
-  if (activeAccount === review.author && saved.posts.some((post) => post.id === review.id)) {
+  if (isReviewPage && activeAccount === review.author && saved.posts.some((post) => post.id === review.id)) {
+    card.querySelector(".review-owner-actions").hidden = false;
+    card.querySelector(".review-edit").addEventListener("click", () => openReviewForm(review));
     const remove = card.querySelector(".review-delete");
-    remove.hidden = false;
     remove.addEventListener("click", () => confirmDeletion(
       "후기 삭제",
       "이 후기와 사진, 하트, 댓글이 함께 삭제돼요.",
@@ -748,19 +745,61 @@ restaurantInput.addEventListener("keydown", (event) => {
 });
 restaurantSearchButton.addEventListener("click", searchRestaurants);
 reviewDialog.addEventListener("close", () => {
+  if (reviewDialog.open) return;
+  editingReview = null;
   selectedReviewPlace = null;
   clearRestaurantResults();
 });
-byId("new-review").addEventListener("click", () => {
+
+function renderReviewPhotoPreviews() {
+  const photos = editingReview?.photos || [];
+  reviewPhotoPreviews.hidden = photos.length === 0;
+  reviewPhotoPreviews.replaceChildren(...photos.map((src, index) => {
+    const item = document.createElement("li");
+    const photo = document.createElement("img");
+    photo.src = src;
+    photo.alt = `후기 사진 ${index + 1}`;
+    const remove = document.createElement("button");
+    remove.className = "secondary";
+    remove.type = "button";
+    remove.textContent = "빼기";
+    remove.setAttribute("aria-label", `후기 사진 ${index + 1} 빼기`);
+    remove.addEventListener("click", () => {
+      editingReview.photos.splice(index, 1);
+      renderReviewPhotoPreviews();
+      const next = reviewPhotoPreviews.querySelectorAll("button")[index];
+      (next || photoInput).focus();
+    });
+    item.append(photo, remove);
+    return item;
+  }));
+}
+
+function openReviewForm(review = null) {
   reviewForm.reset();
-  updateRatingPicker();
+  editingReview = review ? { review, photos: [...review.photos] } : null;
   selectedReviewPlace = null;
   clearRestaurantResults();
-  restaurantSearchStatus.textContent = "검색 결과에서 가게를 선택하면 후기가 지도에 표시돼요.";
+  byId("writer-title").textContent = review ? "후기 수정" : "후기 작성";
+  reviewClose.setAttribute("aria-label", review ? "후기 수정 닫기" : "후기 작성 닫기");
+  reviewSubmit.textContent = review ? "수정 저장" : "후기 올리기";
+  if (review) {
+    restaurantInput.value = review.placeQuery || review.restaurant || "";
+    reviewBodyInput.value = review.body || "";
+    const originalRating = isReviewRating(review.rating) && ratingOptions.querySelector(`input[value="${review.rating}"]`);
+    if (originalRating) originalRating.checked = true;
+  }
+  restaurantSearchStatus.textContent = review?.placeId
+    ? "가게를 바꾸려면 검색 결과에서 새 가게를 선택해 주세요."
+    : "검색 결과에서 가게를 선택하면 후기가 지도에 표시돼요.";
+  updateRatingPicker();
+  renderReviewPhotoPreviews();
   byId("review-error").textContent = "";
   reviewDialog.showModal();
-  restaurantInput.focus();
-});
+  (review ? reviewBodyInput : restaurantInput).focus();
+}
+
+byId("new-review").addEventListener("click", () => openReviewForm());
 document.querySelectorAll("[data-close]").forEach((button) => {
   button.addEventListener("click", () => byId(button.dataset.close).close());
 });
@@ -814,10 +853,14 @@ reviewViewButtons.forEach((button) => button.addEventListener("click", () => {
 }));
 reviewForm.addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (reviewSubmit.disabled || !activeAccount || activeAccount === "crew") return;
   const error = byId("review-error");
+  const edit = editingReview;
+  const previous = edit?.review;
+  const keptPhotos = edit?.photos.slice() || [];
   const restaurant = restaurantInput.value.trim();
   const selected = selectedReviewPlace;
-  const body = byId("review-body").value.trim();
+  const body = reviewBodyInput.value.trim();
   const rating = Number(ratingOptions.querySelector(":checked")?.value ?? 0);
   const files = [...photoInput.files];
   error.textContent = "";
@@ -825,51 +868,78 @@ reviewForm.addEventListener("submit", async (event) => {
     error.textContent = "음식점 이름과 후기를 입력해 주세요.";
     return;
   }
-  if (files.length > 3 || files.some((file) => !isSupportedPhoto(file))) {
+  if (keptPhotos.length + files.length > 3 || files.some((file) => !isSupportedPhoto(file))) {
     error.textContent = "JPG, PNG, WebP 사진을 3장까지 선택해 주세요. 사진 한 장은 최대 15MB입니다.";
     return;
   }
 
-  const button = reviewForm.querySelector("[type=submit]");
-  const closeButton = reviewForm.querySelector("[data-close]");
   const author = activeAccount;
-  button.disabled = true;
-  closeButton.disabled = true;
-  let photos;
-  try {
-    photos = await Promise.all(files.map((file) => makePhoto(file)));
-  } catch {
+  reviewSubmit.disabled = true;
+  reviewClose.disabled = true;
+  const photos = await Promise.all(files.map((file) => makePhoto(file))).catch(() => null);
+  reviewSubmit.disabled = false;
+  reviewClose.disabled = false;
+  if (!photos) {
     error.textContent = "사진을 읽지 못했습니다. 다른 사진으로 다시 시도해 주세요.";
-  } finally {
-    button.disabled = false;
-    closeButton.disabled = false;
+    return;
   }
-  if (!photos) return;
-  const review = { id: crypto.randomUUID(), author, date: new Date().toISOString(), body, photos };
-  if (isReviewRating(rating)) review.rating = rating;
+  const updates = {
+    body,
+    photos: [...keptPhotos, ...photos],
+    rating: isReviewRating(rating) ? rating : undefined,
+    restaurant: undefined,
+    placeId: undefined,
+    placeQuery: undefined,
+    placeProvider: undefined,
+  };
   if (selected) {
-    review.placeId = selected.place.id;
-    review.placeQuery = selected.query;
-    review.placeProvider = selected.place.provider;
+    updates.placeId = selected.place.id;
+    updates.placeQuery = selected.query;
+    updates.placeProvider = selected.place.provider;
+  } else if (previous?.placeId && restaurant === previous.placeQuery?.trim()) {
+    updates.placeId = previous.placeId;
+    updates.placeQuery = previous.placeQuery;
+    updates.placeProvider = previous.placeProvider;
   } else {
-    review.restaurant = restaurant;
+    updates.restaurant = restaurant;
   }
+  let staleReview = false;
   try {
-    saveChanges((state) => ({ ...state, posts: [review, ...state.posts] }));
+    saveChanges((state) => {
+      if (!previous) {
+        const review = { id: crypto.randomUUID(), author, date: new Date().toISOString(), ...updates };
+        return { ...state, posts: [review, ...state.posts] };
+      }
+      const current = state.posts.find((post) => post.id === previous.id && post.author === author);
+      if (!current || JSON.stringify(current) !== JSON.stringify(previous)) {
+        staleReview = true;
+        throw new Error("Review changed");
+      }
+      const posts = state.posts.map((post) => post === current ? { ...current, ...updates } : post);
+      return { ...state, posts };
+    });
   } catch {
-    error.textContent = "브라우저에 저장할 수 없습니다. 사진을 줄여 다시 시도해 주세요.";
+    error.textContent = staleReview
+      ? "다른 탭에서 이 후기가 변경됐어요. 새로고침 후 다시 시도해 주세요."
+      : "브라우저에 저장할 수 없습니다. 사진을 줄여 다시 시도해 주세요.";
     return;
   }
   reviewDialog.close();
+  const commentDraft = previous && reviewList.querySelector(".comment-form textarea")?.value;
   if (selected) {
     showReviewPlaceName(selected.place);
-    document.dispatchEvent(new CustomEvent("review-place-posted", { detail: selected.place }));
+    if (!previous) document.dispatchEvent(new CustomEvent("review-place-posted", { detail: selected.place }));
   }
   render();
-  announce.textContent = "후기를 올렸습니다.";
+  if (commentDraft) {
+    reviewList.querySelector(".comment-form textarea").value = commentDraft;
+    reviewList.querySelector(".comment-post").disabled = !commentDraft.trim();
+  }
+  if (previous) reviewList.querySelector(".review-edit")?.focus();
+  announce.textContent = previous ? "후기를 수정했어요." : "후기를 올렸습니다.";
 });
 reviewDialog.addEventListener("cancel", (event) => {
-  if (reviewForm.querySelector("[type=submit]").disabled) event.preventDefault();
+  if (reviewSubmit.disabled) event.preventDefault();
 });
 
 if (isReviewPage) {
@@ -879,6 +949,10 @@ if (isReviewPage) {
   byId("review-section-head").classList.add("sr-only");
 }
 render();
+
+window.addEventListener("pageshow", ({ persisted }) => {
+  if (persisted && JSON.stringify(saved) !== JSON.stringify(readSaved())) window.location.reload();
+});
 
 if (pageUrl.searchParams.get("login") === "1") {
   pageUrl.searchParams.delete("login");

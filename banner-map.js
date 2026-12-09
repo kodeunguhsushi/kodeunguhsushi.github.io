@@ -282,7 +282,7 @@ function addReviewPins(maps, map) {
       pins.set(id, { ...previous, pin });
     } else if (pin) {
       const overlay = new maps.CustomOverlay({ map, position, content: pin, clickable: true, yAnchor: 1, zIndex: 3 });
-      pins.set(id, { overlay, position, name, pin });
+      pins.set(id, { overlay, position, pin });
     } else if (previous) {
       previous.overlay.setMap(null);
       pins.delete(id);
@@ -311,12 +311,6 @@ function addReviewPins(maps, map) {
     centeredOnNewReview = true;
     map.setLevel(Math.min(map.getLevel(), 5));
     map.setCenter(position);
-  });
-  document.addEventListener("review-place-deleted", ({ detail: review }) => {
-    if (review.placeProvider === "google") return;
-    const id = String(review.placeId);
-    const previous = pins.get(id);
-    if (previous) updatePin(id, previous.name, previous.position);
   });
 
   if (!locations.has(exampleReviewPlace.id)) locations.set(exampleReviewPlace.id, exampleReviewPlace);
@@ -374,7 +368,7 @@ async function googleReviewPins(maps, map, AdvancedMarkerElement) {
     marker.position = position;
     marker.zIndex = pin.tagName === "BUTTON" ? 5 : 3;
     marker.replaceChildren(pin);
-    markers.set(markerId, { marker, name, pin });
+    markers.set(markerId, { marker, pin });
     updateMapReviewKey(markers);
   }
 
@@ -388,12 +382,6 @@ async function googleReviewPins(maps, map, AdvancedMarkerElement) {
     centeredOnNewReview = true;
     map.setZoom(Math.max(map.getZoom(), 15));
     map.setCenter(position);
-  });
-  document.addEventListener("review-place-deleted", ({ detail: review }) => {
-    const provider = review.placeProvider || "kakao";
-    const id = String(review.placeId);
-    const previous = markers.get(provider + ":" + id);
-    if (previous) addPin({ id, provider, name: previous.name, position: previous.marker.position });
   });
 
   const legacy = getReviewMapPlaces();
