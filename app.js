@@ -603,7 +603,7 @@ function renderReview(review) {
     card.querySelector(".review-edit").addEventListener("click", () => openReviewForm(review));
     const remove = card.querySelector(".review-delete");
     remove.addEventListener("click", () => confirmDeletion(
-      "후기 삭제",
+      "삭제",
       "이 후기와 사진, 하트, 댓글이 함께 삭제돼요.",
       () => deleteReview(review, card.querySelector(".review-action-error")),
     ));
