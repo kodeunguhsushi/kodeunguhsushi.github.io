@@ -13,7 +13,7 @@
   --field: #cbd6e4;
   --panel: #fff;
   --hero-surface: #eff5ff;
-  --review-pin: #7840c9;
+  --review-pin: #1d4ed8;
   background: var(--paper);
   color: var(--ink);
 }
@@ -86,7 +86,7 @@ button:disabled { cursor: progress; opacity: .65; }
 .review-map-pin::after { content: ""; position: absolute; bottom: -5px; left: calc(50% - 4px); width: 8px; height: 8px; transform: rotate(45deg); border: solid #fff; border-width: 0 2px 2px 0; background: inherit; }
 .review-map-pin:hover { background: var(--accent-ink); }
 .review-map-pin-count { gap: 6px; max-width: min(200px, 56vw); padding-inline: 8px; background: var(--review-pin); font-variant-numeric: tabular-nums; pointer-events: auto; }
-.review-map-pin-count:hover, .review-map-pin-count[aria-expanded="true"] { background: #5c279f; }
+.review-map-pin-count:hover, .review-map-pin-count[aria-expanded="true"] { background: #173b9e; }
 .review-map-pin-name { overflow: hidden; font-size: .82rem; text-overflow: ellipsis; }
 .review-map-pin-summary { flex: none; padding: 1px 4px; border-radius: 4px; background: #ffffff24; font-size: .73rem; }
 .review-map-pin-summary.has-rating { color: #fff0b5; }
@@ -109,6 +109,10 @@ button:disabled { cursor: progress; opacity: .65; }
 .small-label { color: var(--accent-ink); font-weight: 800; font-size: .875rem; }
 .profile-identity { gap: 11px; margin: 13px 0 16px; }
 .profile-identity strong { display: block; font-size: 1.12rem; overflow-wrap: anywhere; }
+.profile-identity-details { flex: 1; min-width: 0; }
+.profile-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.profile-hearts-inline { display: inline-flex; align-items: center; gap: 4px; margin-inline-start: auto; padding-inline: 4px 8px; border-radius: 999px; background: var(--paper); font-size: .8rem; white-space: nowrap; }
+.profile-hearts-inline .profile-heart-count { font-size: inherit; font-variant-numeric: tabular-nums; }
 .author-profile { margin-bottom: 24px; padding: clamp(16px, 4vw, 24px); border: 1px solid var(--rule); border-radius: 16px; background: var(--panel); }
 .author-profile .profile-identity { margin: 0 0 14px; }
 .author-profile .avatar { width: 60px; height: 60px; font-size: 1.25rem; }
