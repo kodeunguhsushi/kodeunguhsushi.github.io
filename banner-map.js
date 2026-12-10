@@ -334,11 +334,9 @@ function createReviewMapPin({ id, name, provider }) {
     button.setAttribute("aria-expanded", "true");
     mapReviewTitle.textContent = button.title;
     if (average) {
-      const star = document.createElement("span");
-      star.className = "map-review-rating-star";
-      star.setAttribute("aria-hidden", "true");
-      star.textContent = "★ ";
-      mapReviewTitle.replaceChildren(`${name} · 후기 평균 별점 `, star, `${average}점 · ${count}`);
+      const stars = reviewTemplate.content.querySelector(".rating-stars").cloneNode(true);
+      stars.style.setProperty("--rating", average);
+      mapReviewTitle.replaceChildren(`${name} · 후기 평균 별점 `, stars, ` ${average}점 · ${count}`);
     }
     mapReviewList.replaceChildren(...reviews.map((review) => {
       const item = document.createElement("li");
