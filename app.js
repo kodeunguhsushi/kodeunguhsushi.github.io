@@ -26,6 +26,16 @@ const temperaturePerLevel = 0.1;
 
 const catalog = [
   {
+    id: "demo-photo-upload", author: "crew", date: "2026-12-10T12:00:00+09:00",
+    restaurant: "사진 첨부 샘플",
+    body: "업로드할 때 압축한 사진 세 장입니다. 사진을 좌우로 넘기거나 눌러서 크게 볼 수 있어요.",
+    photos: [
+      "./sample-review-shower-hose.webp",
+      "./sample-review-hose-connection.webp",
+      "./sample-review-hose-removal.webp",
+    ],
+  },
+  {
     id: "demo-bom", author: "bom", date: "2026-12-08T09:00:00+09:00",
     restaurant: "모퉁이국수집",
     title: "비 오는 날 생각나는 잔치국수",
