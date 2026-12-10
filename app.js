@@ -19,6 +19,8 @@ const presetReviewCategories = new Map([
 const noReviewCategory = "미분류";
 const defaultReviewCategory = "일식";
 const registerCategoryOption = "카테고리 등록";
+const baseProfileTemperature = 36.5;
+const profileTemperaturePerHeart = 0.1;
 
 const catalog = [
   {
@@ -363,12 +365,12 @@ function renderProfileSummary(container, account, profile) {
   avatar(container.querySelector(".profile-identity .avatar"), profile);
   container.querySelector(".profile-name").textContent = profile.name;
   renderBirthday(container.querySelector(".profile-birthday"), profile.birthday);
-  renderReceivedHearts(container, saved, account);
+  renderProfileStats(container, saved, account);
 }
 
 function saveChanges(update) {
   saved = updateSaved(update);
-  if (!authorProfile.hidden) renderReceivedHearts(authorProfile, saved, reviewAuthorId);
+  if (!authorProfile.hidden) renderProfileStats(authorProfile, saved, reviewAuthorId);
 }
 
 function confirmDeletion(title, description, remove) {
@@ -415,7 +417,7 @@ function reviewLikes(state, reviewId, commentId = null) {
   return (commentId ? state.commentLikes?.[reviewId]?.[commentId] : state.likes?.[reviewId]) || [];
 }
 
-function renderReceivedHearts(container, state, account) {
+function renderProfileStats(container, state, account) {
   let total = 0;
   for (const review of [...state.posts, ...catalog]) {
     if (review.author === account) {
@@ -428,6 +430,8 @@ function renderReceivedHearts(container, state, account) {
     }
   }
   container.querySelector(".profile-heart-count").textContent = `${total.toLocaleString("ko-KR")}개`;
+  const temperature = baseProfileTemperature + total * profileTemperaturePerHeart;
+  container.querySelector(".profile-temperature-value").textContent = `${temperature.toFixed(1)}°C`;
 }
 
 function deleteReview(review, error) {
@@ -1067,8 +1071,8 @@ byId("profile-my-reviews").addEventListener("click", (event) => {
 });
 window.addEventListener("storage", ({ key }) => {
   if (key !== storageKey) return;
-  if (accountDialog.open && activeAccount) renderReceivedHearts(accountProfile, readSaved(), activeAccount);
-  if (!authorProfile.hidden) renderReceivedHearts(authorProfile, readSaved(), reviewAuthorId);
+  if (accountDialog.open && activeAccount) renderProfileStats(accountProfile, readSaved(), activeAccount);
+  if (!authorProfile.hidden) renderProfileStats(authorProfile, readSaved(), reviewAuthorId);
 });
 reviewForm.addEventListener("submit", async (event) => {
   event.preventDefault();

@@ -22,11 +22,11 @@
   <link rel="preconnect" href="https://maps.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..900&amp;display=swap">
   <link rel="stylesheet" href="./maplibre-gl.css">
-  <link rel="stylesheet" href="./style.css?v=review-content-no-underline">
+  <link rel="stylesheet" href="./style.css?v=profile-temperature">
   <script src="./kakao-maps.js" data-kakao-maps-key="9cca2c91d44d347af6a253d596c06b08" defer></script>
   <script src="./google-maps.js?v=map-search" data-google-maps-key="AIzaSyAsbT01iz8ZkPuL5cWgd87Yfi_LML6bKAY" data-google-map-id="b03e394f5cefa157fd13182b" defer></script>
   <script src="./profile-data.js" defer></script>
-  <script src="./app.js?v=review-content-links" defer></script>
+  <script src="./app.js?v=profile-temperature" defer></script>
   <script src="./maplibre-gl.js" defer></script>
   <script src="./banner-map.js?v=map-ready" defer></script>
 </head>
@@ -97,11 +97,17 @@
             <p class="profile-birthday muted" hidden></p>
           </div>
         </div>
-        <p class="profile-hearts">
-          <span class="heart-icon" aria-hidden="true"></span>
-          <span>받은 하트 <small>후기·댓글 합계</small></span>
-          <strong class="profile-heart-count">0개</strong>
-        </p>
+        <div class="profile-stats">
+          <p class="profile-stat profile-temperature">
+            <span>프로필 온도 <small>하트 1개당 +0.1°C</small></span>
+            <strong class="profile-temperature-value">36.5°C</strong>
+          </p>
+          <p class="profile-stat profile-hearts">
+            <span class="heart-icon" aria-hidden="true"></span>
+            <span>받은 하트 <small>후기·댓글 합계</small></span>
+            <strong class="profile-heart-count">0개</strong>
+          </p>
+        </div>
       </section>
       <section class="reviews" id="reviews" aria-labelledby="reviews-title">
         <div class="section-head" id="review-section-head">
@@ -140,11 +146,17 @@
           <p class="profile-birthday muted" id="account-profile-birthday" hidden></p>
         </div>
       </div>
-      <p class="profile-hearts">
-        <span class="heart-icon" aria-hidden="true"></span>
-        <span>받은 하트 <small>후기·댓글 합계</small></span>
-        <strong class="profile-heart-count" id="account-received-hearts">0개</strong>
-      </p>
+      <div class="profile-stats">
+        <p class="profile-stat profile-temperature">
+          <span>프로필 온도 <small>하트 1개당 +0.1°C</small></span>
+          <strong class="profile-temperature-value">36.5°C</strong>
+        </p>
+        <p class="profile-stat profile-hearts">
+          <span class="heart-icon" aria-hidden="true"></span>
+          <span>받은 하트 <small>후기·댓글 합계</small></span>
+          <strong class="profile-heart-count" id="account-received-hearts">0개</strong>
+        </p>
+      </div>
       <a class="secondary profile-my-reviews" id="profile-my-reviews" href="./?view=mine#reviews-title">내가 쓴 후기 보기</a>
       <div class="account-actions">
         <button type="button" class="primary" id="edit-profile">프로필 편집</button>
