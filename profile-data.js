@@ -2,6 +2,7 @@ const storageKey = "steplog-review-sample-v1";
 const accountKey = "hanip-demo-account";
 const imageTypes = ["image/jpeg", "image/png", "image/webp"];
 const maxImageBytes = 15 * 1024 * 1024;
+let supportsWebPEncoding;
 
 function readSaved() {
   try {
@@ -52,6 +53,19 @@ function isSupportedPhoto(file) {
   return imageTypes.includes(file.type) && file.size <= maxImageBytes;
 }
 
+function encodePhotoCanvas(canvas) {
+  const jpeg = canvas.toDataURL("image/jpeg", 0.78);
+  if (supportsWebPEncoding === undefined) {
+    const probe = document.createElement("canvas");
+    probe.width = probe.height = 1;
+    supportsWebPEncoding = probe.toDataURL("image/webp").startsWith("data:image/webp;");
+  }
+  if (!supportsWebPEncoding) return jpeg;
+
+  const webp = canvas.toDataURL("image/webp", 0.80);
+  return webp.startsWith("data:image/webp;") && webp.length < jpeg.length ? webp : jpeg;
+}
+
 async function makePhoto(file, maxSize = 1100, maxEncodedLength = Infinity) {
   const bitmap = await createImageBitmap(file);
   try {
@@ -64,7 +78,7 @@ async function makePhoto(file, maxSize = 1100, maxEncodedLength = Infinity) {
       context.fillStyle = "#fff";
       context.fillRect(0, 0, canvas.width, canvas.height);
       context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-      return canvas.toDataURL("image/jpeg", 0.78);
+      return encodePhotoCanvas(canvas);
     }
     let photo = encode();
     while (photo.length > maxEncodedLength && Math.max(canvas.width, canvas.height) > 1) {
