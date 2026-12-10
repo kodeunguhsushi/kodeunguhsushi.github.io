@@ -722,7 +722,10 @@ function bindPhotoGestures(track, moveBy, zoom) {
       if (!track.hasPointerCapture(event.pointerId)) pointers.delete(event.pointerId);
     });
     track.addEventListener("click", (event) => {
-      if (dragged && event.detail && event.pointerType !== "touch") event.stopPropagation();
+      if (dragged && event.detail && event.pointerType !== "touch") {
+        event.preventDefault();
+        event.stopPropagation();
+      }
     }, { capture: true });
   }
 }
@@ -1024,10 +1027,17 @@ function renderReview(review) {
   if (review.photos.length) {
     const photoArea = card.querySelector(".photos");
     const { gallery, goTo } = createPhotoGallery(review.photos, (image, index) => {
-      const control = document.createElement("button");
-      control.type = "button";
-      control.setAttribute("aria-label", `${restaurantName} 후기 사진 ${index + 1} 크게 보기`);
-      control.addEventListener("click", () => showPhoto(review.photos, index));
+      const control = document.createElement(isReviewPage ? "button" : "a");
+      const number = index + 1;
+      if (isReviewPage) {
+        control.type = "button";
+        control.setAttribute("aria-label", `${restaurantName} 후기 사진 ${number} 크게 보기`);
+        control.addEventListener("click", () => showPhoto(review.photos, index));
+      } else {
+        control.href = index ? `${reviewUrl}#photo-${number}` : reviewUrl;
+        control.setAttribute("aria-label", `${restaurantName} 사진 ${number}에서 후기 보기`);
+        control.draggable = false;
+      }
       control.append(image);
       return control;
     });
