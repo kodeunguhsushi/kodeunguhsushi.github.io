@@ -447,16 +447,23 @@ function preserveTemperatureLevels(before, after) {
   return { ...after, profileTemperatureLevels: Object.fromEntries(levels) };
 }
 
-function formatProfileTemperature(state, account, total) {
+function renderTemperature(element, state, account, total) {
   const level = Math.max(state.profileTemperatureLevels?.[account] || 0, Math.floor(total / heartsPerTemperatureLevel));
-  const temperature = baseProfileTemperature + level * temperaturePerLevel;
-  return `${temperature.toFixed(1)}°C`;
+  const degrees = (baseProfileTemperature + level * temperaturePerLevel).toFixed(1);
+  const temperature = Number(degrees);
+  let band = "green";
+  if (temperature > 50) band = "red";
+  else if (temperature > 40) band = "orange";
+  element.dataset.temperatureBand = band;
+  const value = element.querySelector(".profile-temperature-value") || element;
+  const formatted = `${degrees}°C`;
+  if (value.textContent !== formatted) value.textContent = formatted;
 }
 
 function renderProfileStats(container, state, account) {
   const total = countReceivedHearts(state).get(account) || 0;
   container.querySelector(".profile-heart-count").textContent = `${total.toLocaleString("ko-KR")}개`;
-  container.querySelector(".profile-temperature-value").textContent = formatProfileTemperature(state, account, total);
+  renderTemperature(container.querySelector(".profile-temperature"), state, account, total);
 }
 
 function renderAuthorTemperatures(container, state) {
@@ -465,8 +472,7 @@ function renderAuthorTemperatures(container, state) {
   const totals = countReceivedHearts(state);
   for (const badge of badges) {
     const account = badge.dataset.author;
-    const temperature = formatProfileTemperature(state, account, totals.get(account) || 0);
-    if (badge.textContent !== temperature) badge.textContent = temperature;
+    renderTemperature(badge, state, account, totals.get(account) || 0);
     badge.hidden = false;
   }
 }

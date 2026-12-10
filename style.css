@@ -45,7 +45,9 @@ button:disabled { cursor: progress; opacity: .65; }
 .profile-hearts .heart-icon { color: #b72c54; }
 .profile-stat small { display: block; color: var(--muted); font-size: .75rem; font-weight: 500; }
 .profile-stat strong { margin-left: auto; font-size: 1.06rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.profile-temperature, .author-temperature { background: #fff1e8; color: #9a3d25; }
+.profile-temperature, .author-temperature { background: #e8f7ee; color: #176244; }
+:is(.profile-temperature, .author-temperature)[data-temperature-band="orange"] { background: #fff0df; color: #9a3d14; }
+:is(.profile-temperature, .author-temperature)[data-temperature-band="red"] { background: #fce8e9; color: #9e2737; }
 .profile-my-reviews { display: block; margin: 10px 0 14px; text-align: center; text-decoration: none; }
 .join-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; text-decoration: none; }
 .hero-layout { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); grid-template-rows: auto 1fr; column-gap: clamp(28px, 5vw, 72px); padding-block: 44px 56px; }
