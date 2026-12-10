@@ -20,6 +20,8 @@ const noReviewCategory = "미분류";
 const defaultReviewCategory = "일식";
 const registerCategoryOption = "카테고리 등록";
 const maxReviewPhotos = 10;
+// Identifies the existing demo profile without storing its local account ID in the site source.
+const managerProfileHash = "oi4S0NLdskEFpOVpmZ74ZSYDXiGuhzgI7IerNDUmQes=";
 const baseProfileTemperatureTenths = 365;
 const heartsPerStoredTemperatureLevel = 5;
 const profileTemperatureBands = [
@@ -60,6 +62,7 @@ const initialReplies = {
 let saved = readSaved();
 const previousAccount = readSignIn();
 let activeAccount = hasAccount(previousAccount) ? previousAccount : null;
+let managerAccount = null;
 
 const pageUrl = new URL(window.location.href);
 const isManagementPage = pageUrl.searchParams.get("manage") === "1";
@@ -1105,8 +1108,23 @@ function renderReviewList(reviews, emptyMessage) {
   renderAuthorTemperatures(reviewList, saved);
 }
 
+function canManageMembers() {
+  return managerAccount !== null && activeAccount === managerAccount;
+}
+
+async function identifyDemoManager(account) {
+  if (!account?.startsWith("member-") || !crypto.subtle) return;
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(account));
+  const hash = btoa(String.fromCharCode(...new Uint8Array(digest)));
+  if (hash !== managerProfileHash) return;
+  managerAccount = account;
+  if (activeAccount !== account) return;
+  byId("manage-link").hidden = false;
+  if (isManagementPage) renderMemberManagement();
+}
+
 function approveMember(account) {
-  if (activeAccount !== "crew") return;
+  if (!canManageMembers()) return;
   const status = byId("management-status");
   let message = "이미 처리된 신청이에요.";
   try {
@@ -1126,7 +1144,7 @@ function approveMember(account) {
 }
 
 function renderMemberManagement() {
-  const canManage = activeAccount === "crew";
+  const canManage = canManageMembers();
   const pendingList = byId("pending-members");
   const activityTable = byId("member-activity");
   byId("management-content").hidden = !canManage;
@@ -1197,7 +1215,7 @@ function render() {
   const signedIn = Boolean(activeAccount);
   const staff = activeAccount === "crew";
   const canWrite = signedIn && !staff;
-  byId("manage-link").hidden = !staff;
+  byId("manage-link").hidden = !canManageMembers();
   byId("login-label").hidden = signedIn;
   headerAvatar.hidden = !signedIn;
   accountTrigger.classList.toggle("signed-in", signedIn);
@@ -1477,6 +1495,7 @@ function selectAccount(account) {
   storeSignIn(account);
   accountDialog.close();
   render();
+  identifyDemoManager(account);
   const place = account && account !== "crew" && (request?.place || takeSignupPlace());
   if (place) {
     openReviewForm(null, place);
@@ -1666,6 +1685,7 @@ if (isReviewPage) {
   byId("review-section-head").classList.add("sr-only");
 }
 render();
+identifyDemoManager(activeAccount);
 if (isReviewPage && pageUrl.hash.startsWith("#comment-")) {
   document.querySelector(".comment-item:target")?.scrollIntoView({ block: "center" });
 }
