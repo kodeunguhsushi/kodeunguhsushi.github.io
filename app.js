@@ -20,7 +20,8 @@ const noReviewCategory = "미분류";
 const defaultReviewCategory = "일식";
 const registerCategoryOption = "카테고리 등록";
 const baseProfileTemperature = 36.5;
-const profileTemperaturePerHeart = 0.1;
+const heartsPerTemperatureLevel = 5;
+const temperaturePerLevel = 0.5;
 
 const catalog = [
   {
@@ -369,7 +370,7 @@ function renderProfileSummary(container, account, profile) {
 }
 
 function saveChanges(update) {
-  saved = updateSaved(update);
+  saved = updateSaved((state) => preserveTemperatureLevels(state, update(state)));
   if (!authorProfile.hidden) renderProfileStats(authorProfile, saved, reviewAuthorId);
 }
 
@@ -417,20 +418,39 @@ function reviewLikes(state, reviewId, commentId = null) {
   return (commentId ? state.commentLikes?.[reviewId]?.[commentId] : state.likes?.[reviewId]) || [];
 }
 
-function renderProfileStats(container, state, account) {
-  let total = 0;
+function countReceivedHearts(state) {
+  const totals = new Map();
+  function addHearts(author, likes) {
+    const count = likes.filter((profile) => profile !== author).length;
+    if (count) totals.set(author, (totals.get(author) || 0) + count);
+  }
   for (const review of [...state.posts, ...catalog]) {
-    if (review.author === account) {
-      total += reviewLikes(state, review.id).filter((profile) => profile !== account).length;
-    }
+    addHearts(review.author, reviewLikes(state, review.id));
     for (const comment of reviewComments(state, review.id)) {
-      if (!comment.deleted && comment.author === account) {
-        total += reviewLikes(state, review.id, comment.id).filter((profile) => profile !== account).length;
-      }
+      if (!comment.deleted) addHearts(comment.author, reviewLikes(state, review.id, comment.id));
     }
   }
+  return totals;
+}
+
+function preserveTemperatureLevels(before, after) {
+  if (before.likes === after.likes && before.commentLikes === after.commentLikes) return after;
+  const levels = new Map(Object.entries(before.profileTemperatureLevels || {}));
+  // Keep levels already earned, including those reached before levels were stored.
+  for (const totals of [countReceivedHearts(before), countReceivedHearts(after)]) {
+    for (const [author, total] of totals) {
+      const level = Math.floor(total / heartsPerTemperatureLevel);
+      if (level > (levels.get(author) || 0)) levels.set(author, level);
+    }
+  }
+  return { ...after, profileTemperatureLevels: Object.fromEntries(levels) };
+}
+
+function renderProfileStats(container, state, account) {
+  const total = countReceivedHearts(state).get(account) || 0;
+  const level = Math.max(state.profileTemperatureLevels?.[account] || 0, Math.floor(total / heartsPerTemperatureLevel));
   container.querySelector(".profile-heart-count").textContent = `${total.toLocaleString("ko-KR")}개`;
-  const temperature = baseProfileTemperature + total * profileTemperaturePerHeart;
+  const temperature = baseProfileTemperature + level * temperaturePerLevel;
   container.querySelector(".profile-temperature-value").textContent = `${temperature.toFixed(1)}°C`;
 }
 
