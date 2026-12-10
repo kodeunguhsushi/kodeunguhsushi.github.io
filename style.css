@@ -133,7 +133,7 @@ h2 { font-size: clamp(1.35rem, 4vw, 1.7rem); line-height: 1.24; letter-spacing: 
 .secondary { background: var(--panel); border: 1px solid var(--field); color: var(--ink); }
 .secondary:hover { background: var(--accent-light); }
 #review-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; align-items: start; }
-.review { min-width: 0; overflow: hidden; }
+.review { min-width: 0; overflow: hidden; border-color: var(--accent); }
 .review-detail { padding: clamp(16px, 2.5vw, 24px); }
 .review-page-back { display: inline-flex; align-items: center; min-height: 42px; margin-bottom: 10px; color: var(--accent-ink); font-size: .9rem; font-weight: 800; text-decoration: none; }
 .review-page-back:hover { text-decoration: underline; }
