@@ -45,7 +45,7 @@ button:disabled { cursor: progress; opacity: .65; }
 .profile-hearts .heart-icon { color: #b72c54; }
 .profile-stat small { display: block; color: var(--muted); font-size: .75rem; font-weight: 500; }
 .profile-stat strong { margin-left: auto; font-size: 1.06rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.profile-temperature { background: #fff1e8; color: #9a3d25; }
+.profile-temperature, .author-temperature { background: #fff1e8; color: #9a3d25; }
 .profile-my-reviews { display: block; margin: 10px 0 14px; text-align: center; text-decoration: none; }
 .join-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; text-decoration: none; }
 .hero-layout { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); grid-template-rows: auto 1fr; column-gap: clamp(28px, 5vw, 72px); padding-block: 44px 56px; }
@@ -148,6 +148,7 @@ h2 { font-size: clamp(1.35rem, 4vw, 1.7rem); line-height: 1.24; letter-spacing: 
 .review-author-link, .comment-profile-link, .comment-mention { color: inherit; text-decoration: none; text-underline-offset: .18em; }
 .review-author-link:hover .author, .comment-profile-link:hover .comment-author, .comment-mention:hover { text-decoration: underline; }
 .author { overflow-wrap: anywhere; }
+.author-temperature { display: inline-block; flex: none; padding: 1px 6px; border-radius: 5px; font-size: .72rem; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .date { margin-left: auto; white-space: nowrap; }
 .review .restaurant { margin-top: 12px; font-size: clamp(1.2rem, 2.25vw, 1.55rem); font-weight: 850; line-height: 1.28; letter-spacing: -.04em; overflow-wrap: anywhere; }
 .restaurant a { color: inherit; text-underline-offset: .18em; }
@@ -195,6 +196,7 @@ h2 { font-size: clamp(1.35rem, 4vw, 1.7rem); line-height: 1.24; letter-spacing: 
 .comment-content { position: relative; padding-top: 4px; padding-inline-start: 41px; font-size: .88rem; overflow-wrap: anywhere; }
 .comment-profile-link .avatar { position: absolute; inset-block-start: 0; inset-inline-start: 0; }
 .comment-list strong { margin-right: 6px; font-weight: 800; }
+.comment-content > .author-temperature { margin-inline-end: 6px; }
 .comment-mention { color: var(--accent-ink); font-weight: 700; }
 .comment-controls { display: flex; flex-wrap: wrap; gap: 0 6px; margin-left: -4px; }
 .comment-reply, .comment-delete, .reply-cancel { min-height: 34px; padding: 2px 4px; border: 0; border-radius: 5px; background: transparent; color: var(--muted); font-size: .78rem; font-weight: 750; }

@@ -372,6 +372,7 @@ function renderProfileSummary(container, account, profile) {
 function saveChanges(update) {
   saved = updateSaved((state) => preserveTemperatureLevels(state, update(state)));
   if (!authorProfile.hidden) renderProfileStats(authorProfile, saved, reviewAuthorId);
+  renderAuthorTemperatures(reviewList, saved);
 }
 
 function confirmDeletion(title, description, remove) {
@@ -446,12 +447,28 @@ function preserveTemperatureLevels(before, after) {
   return { ...after, profileTemperatureLevels: Object.fromEntries(levels) };
 }
 
+function formatProfileTemperature(state, account, total) {
+  const level = Math.max(state.profileTemperatureLevels?.[account] || 0, Math.floor(total / heartsPerTemperatureLevel));
+  const temperature = baseProfileTemperature + level * temperaturePerLevel;
+  return `${temperature.toFixed(1)}°C`;
+}
+
 function renderProfileStats(container, state, account) {
   const total = countReceivedHearts(state).get(account) || 0;
-  const level = Math.max(state.profileTemperatureLevels?.[account] || 0, Math.floor(total / heartsPerTemperatureLevel));
   container.querySelector(".profile-heart-count").textContent = `${total.toLocaleString("ko-KR")}개`;
-  const temperature = baseProfileTemperature + level * temperaturePerLevel;
-  container.querySelector(".profile-temperature-value").textContent = `${temperature.toFixed(1)}°C`;
+  container.querySelector(".profile-temperature-value").textContent = formatProfileTemperature(state, account, total);
+}
+
+function renderAuthorTemperatures(container, state) {
+  const badges = container.querySelectorAll(".author-temperature[data-author]");
+  if (!badges.length) return;
+  const totals = countReceivedHearts(state);
+  for (const badge of badges) {
+    const account = badge.dataset.author;
+    const temperature = formatProfileTemperature(state, account, totals.get(account) || 0);
+    if (badge.textContent !== temperature) badge.textContent = temperature;
+    badge.hidden = false;
+  }
 }
 
 function deleteReview(review, error) {
@@ -595,6 +612,7 @@ function setupReviewDiscussion(card, reviewId) {
     avatar(row.querySelector(".avatar"), displayProfile(comment.author), "mini");
     row.querySelector(".comment-author").textContent = commentAuthorName(comment.author);
     row.querySelector(".comment-profile-link").href = reviewAuthorUrl(comment.author);
+    row.querySelector(".author-temperature").dataset.author = comment.author;
     text.textContent = comment.text;
     if (!isReviewPage) text.href = `${reviewPageUrl(reviewId)}#${encodeURIComponent(commentTarget)}`;
     const replyTo = commentsById.get(comment.replyToId);
@@ -641,6 +659,7 @@ function setupReviewDiscussion(card, reviewId) {
     commentButton.setAttribute("aria-label", `댓글 달기, 댓글 ${activeComments}개`);
     commentList.hidden = roots.size === 0;
     commentList.replaceChildren(...roots.values());
+    if (commentList.isConnected) renderAuthorTemperatures(commentList, saved);
   }
 
   function updateCommentPanel() {
@@ -721,6 +740,7 @@ function renderReview(review) {
   avatar(card.querySelector(".avatar"), profile, "mini");
   card.querySelector(".author").textContent = profile.name;
   card.querySelector(".review-author-link").href = reviewAuthorUrl(review.author);
+  card.querySelector(".author-temperature").dataset.author = review.author;
   card.querySelector(".date").textContent = formatter.format(new Date(review.date));
   const restaurant = card.querySelector(".restaurant");
   const restaurantName = reviewPlaceNames.get(String(review.placeId)) || review.restaurant || review.placeQuery || "음식점 후기";
@@ -805,6 +825,7 @@ function renderReviewPage(review) {
   const card = renderReview(review);
   document.title = `${card.querySelector(".restaurant").textContent} 후기 · 고등어봉초밥`;
   reviewList.replaceChildren(card);
+  renderAuthorTemperatures(reviewList, saved);
 }
 
 function renderReviewList(reviews, emptyMessage) {
@@ -812,6 +833,7 @@ function renderReviewList(reviews, emptyMessage) {
   byId("empty").hidden = reviews.length > 0;
   byId("empty").textContent = emptyMessage;
   reviewList.replaceChildren(...reviews.map(renderReview));
+  renderAuthorTemperatures(reviewList, saved);
 }
 
 function render() {
@@ -1091,8 +1113,10 @@ byId("profile-my-reviews").addEventListener("click", (event) => {
 });
 window.addEventListener("storage", ({ key }) => {
   if (key !== storageKey) return;
-  if (accountDialog.open && activeAccount) renderProfileStats(accountProfile, readSaved(), activeAccount);
-  if (!authorProfile.hidden) renderProfileStats(authorProfile, readSaved(), reviewAuthorId);
+  const state = readSaved();
+  if (accountDialog.open && activeAccount) renderProfileStats(accountProfile, state, activeAccount);
+  if (!authorProfile.hidden) renderProfileStats(authorProfile, state, reviewAuthorId);
+  renderAuthorTemperatures(reviewList, state);
 });
 reviewForm.addEventListener("submit", async (event) => {
   event.preventDefault();
