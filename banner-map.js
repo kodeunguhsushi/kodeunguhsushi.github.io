@@ -107,9 +107,6 @@ function addMapRestaurantSearch() {
   const panel = document.querySelector("#map-search-panel");
   const results = document.querySelector("#map-place-results");
   const status = document.querySelector("#map-place-status");
-  const selection = document.querySelector("#map-search-selection");
-  const selectedName = document.querySelector("#map-selected-name");
-  const selectedAddress = document.querySelector("#map-selected-address");
   const writeReview = document.querySelector("#map-write-review");
   const announcement = document.querySelector("#announcement");
   const narrow = window.matchMedia("(max-width: 430px)");
@@ -127,10 +124,8 @@ function addMapRestaurantSearch() {
     if (!place?.id) return;
     const name = place.displayName?.trim() || query;
     selectedPlace = { id: place.id, name, location: place.location };
-    selectedName.textContent = name;
-    selectedAddress.textContent = place.formattedAddress || "";
-    selectedAddress.hidden = !place.formattedAddress;
-    selection.hidden = false;
+    writeReview.setAttribute("aria-description", name);
+    writeReview.hidden = false;
     markSelectedResult(search);
     searchPosition = place.location;
     updateSearchMarker();
@@ -162,7 +157,7 @@ function addMapRestaurantSearch() {
     results.hidden = true;
     results.replaceChildren();
     selectedPlace = null;
-    selection.hidden = true;
+    writeReview.hidden = true;
     status.textContent = "맛집을 검색하고 있어요.";
     announcement.textContent = "";
     searchPosition = null;
@@ -191,7 +186,7 @@ function addMapRestaurantSearch() {
         if (version !== searchVersion) return;
         results.hidden = true;
         selectedPlace = null;
-        selection.hidden = true;
+        writeReview.hidden = true;
         status.textContent = unavailable;
       });
       search.addEventListener("gmp-select", ({ place }) => {
