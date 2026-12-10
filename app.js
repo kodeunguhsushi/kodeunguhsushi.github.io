@@ -21,7 +21,7 @@ const defaultReviewCategory = "일식";
 const registerCategoryOption = "카테고리 등록";
 const baseProfileTemperature = 36.5;
 const heartsPerTemperatureLevel = 5;
-const temperaturePerLevel = 0.5;
+const temperaturePerLevel = 0.1;
 
 const catalog = [
   {
