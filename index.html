@@ -22,11 +22,11 @@
   <link rel="preconnect" href="https://maps.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..900&amp;display=swap">
   <link rel="stylesheet" href="./maplibre-gl.css">
-  <link rel="stylesheet" href="./style.css?v=review-card-border">
+  <link rel="stylesheet" href="./style.css?v=review-content-links">
   <script src="./kakao-maps.js" data-kakao-maps-key="9cca2c91d44d347af6a253d596c06b08" defer></script>
   <script src="./google-maps.js?v=map-search" data-google-maps-key="AIzaSyAsbT01iz8ZkPuL5cWgd87Yfi_LML6bKAY" data-google-map-id="b03e394f5cefa157fd13182b" defer></script>
   <script src="./profile-data.js" defer></script>
-  <script src="./app.js?v=search-to-review" defer></script>
+  <script src="./app.js?v=review-content-links" defer></script>
   <script src="./maplibre-gl.js" defer></script>
   <script src="./banner-map.js?v=map-ready" defer></script>
 </head>
@@ -259,7 +259,7 @@
           <button class="comment-open" type="button" aria-label="댓글 달기, 댓글 0개" aria-expanded="false"><span class="comment-icon" aria-hidden="true"></span><span class="comment-count">0</span></button>
         </div>
         <p class="error review-action-error" role="alert"></p>
-        <p class="review-body"></p>
+        <p class="review-body"><a></a></p>
         <div class="review-owner-actions" hidden>
           <button class="secondary review-edit" type="button">수정</button>
           <button class="secondary review-delete" type="button">삭제</button>
@@ -283,7 +283,7 @@
     <li class="comment-item">
       <div class="comment-row">
         <div class="comment-content">
-          <a class="comment-profile-link"><span class="avatar mini" aria-hidden="true"></span><strong class="comment-author"></strong></a><a class="comment-mention" hidden></a><span class="comment-text"></span>
+          <a class="comment-profile-link"><span class="avatar mini" aria-hidden="true"></span><strong class="comment-author"></strong></a><a class="comment-mention" hidden></a><a class="comment-text"></a>
           <div class="comment-controls">
             <button class="comment-reply" type="button">답글 달기</button>
             <button class="comment-delete" type="button" hidden>댓글 삭제</button>

@@ -161,6 +161,9 @@ h2 { font-size: clamp(1.35rem, 4vw, 1.7rem); line-height: 1.24; letter-spacing: 
 .review-rating .rating-stars { width: 98px; }
 .review-body { margin-top: 7px; }
 .review-body, .comment-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.review-body a, .comment-text[href] { display: block; }
+:is(.review-body a, .comment-text)[href] { color: inherit; text-decoration: none; text-underline-offset: .18em; }
+:is(.review-body a, .comment-text)[href]:hover { text-decoration: underline; }
 .photos { display: flex; gap: 2px; }
 .photos :is(button, a) { display: block; flex: 1 1 0; min-width: 0; border: 0; padding: 0; aspect-ratio: 3 / 2; overflow: hidden; background: var(--accent-light); }
 .photos :is(button, a):only-child { aspect-ratio: 1.8; }
@@ -186,6 +189,8 @@ h2 { font-size: clamp(1.35rem, 4vw, 1.7rem); line-height: 1.24; letter-spacing: 
 .review-action-error:empty, .comment-error:empty { margin: 0; }
 .comment-list, .comment-replies { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .comment-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; padding: 4px 0; }
+.comment-item { scroll-margin-block: 20px; }
+.comment-item:target > .comment-row { border-radius: 8px; background: var(--accent-light); }
 .comment-content { position: relative; padding-top: 4px; padding-inline-start: 41px; font-size: .88rem; overflow-wrap: anywhere; }
 .comment-profile-link .avatar { position: absolute; inset-block-start: 0; inset-inline-start: 0; }
 .comment-list strong { margin-right: 6px; font-weight: 800; }

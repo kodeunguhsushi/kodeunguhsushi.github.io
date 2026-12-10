@@ -557,18 +557,22 @@ function setupReviewDiscussion(card, reviewId) {
 
   function renderComment(comment, hasReplies) {
     const row = commentTemplate.content.firstElementChild.cloneNode(true);
+    const text = row.querySelector(".comment-text");
+    const commentTarget = `comment-${reviewId}-${comment.id}`;
+    if (isReviewPage) row.id = commentTarget;
     if (comment.deleted) {
       row.classList.add("comment-deleted");
       row.querySelector(".comment-profile-link").hidden = true;
       row.querySelector(".comment-controls").hidden = true;
       row.querySelector(".comment-like").hidden = true;
-      row.querySelector(".comment-text").textContent = "삭제된 댓글입니다.";
+      text.textContent = "삭제된 댓글입니다.";
       return row;
     }
     avatar(row.querySelector(".avatar"), displayProfile(comment.author), "mini");
     row.querySelector(".comment-author").textContent = commentAuthorName(comment.author);
     row.querySelector(".comment-profile-link").href = reviewAuthorUrl(comment.author);
-    row.querySelector(".comment-text").textContent = comment.text;
+    text.textContent = comment.text;
+    if (!isReviewPage) text.href = `${reviewPageUrl(reviewId)}#${encodeURIComponent(commentTarget)}`;
     const replyTo = commentsById.get(comment.replyToId);
     if (replyTo && !replyTo.deleted && replyTo.id !== comment.parentId) {
       const mention = row.querySelector(".comment-mention");
@@ -721,7 +725,9 @@ function renderReview(review) {
     badge.textContent = category;
     badge.hidden = false;
   }
-  card.querySelector(".review-body").textContent = [review.title, review.body].filter(Boolean).join("\n\n");
+  const body = card.querySelector(".review-body a");
+  body.textContent = [review.title, review.body].filter(Boolean).join("\n\n");
+  if (!isReviewPage) body.href = reviewUrl;
   if (isReviewRating(review.rating)) {
     const rating = card.querySelector(".review-rating");
     rating.querySelector(".rating-stars").style.setProperty("--rating", review.rating);
@@ -1181,6 +1187,9 @@ if (isReviewPage) {
   byId("review-section-head").classList.add("sr-only");
 }
 render();
+if (isReviewPage && pageUrl.hash.startsWith("#comment-")) {
+  document.querySelector(".comment-item:target")?.scrollIntoView({ block: "center" });
+}
 
 if (!isReviewPage && !isAuthorPage) {
   let place;
