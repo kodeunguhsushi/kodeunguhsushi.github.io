@@ -62,10 +62,11 @@ const previousAccount = readSignIn();
 let activeAccount = hasAccount(previousAccount) ? previousAccount : null;
 
 const pageUrl = new URL(window.location.href);
+const isManagementPage = pageUrl.searchParams.get("manage") === "1";
 const reviewPageId = pageUrl.searchParams.get("review");
-const isReviewPage = reviewPageId !== null;
+const isReviewPage = !isManagementPage && reviewPageId !== null;
 const reviewAuthorId = pageUrl.searchParams.get("author");
-const isAuthorPage = !isReviewPage && reviewAuthorId !== null;
+const isAuthorPage = !isManagementPage && !isReviewPage && reviewAuthorId !== null;
 let reviewView = pageUrl.searchParams.get("view") === "mine" ? "mine" : "all";
 let reviewLoginRequest = null;
 const mapReviewSignupKey = "godeungeo-map-review-signup";
@@ -363,8 +364,13 @@ function scheduleRestaurantSearch(event) {
   }
 }
 
+function isPendingMember(profile) {
+  return profile.approval === "pending";
+}
+
 function hasAccount(account) {
-  return Object.hasOwn(people, account) || Object.hasOwn(saved.members || {}, account);
+  if (Object.hasOwn(people, account)) return true;
+  return Object.hasOwn(saved.members || {}, account) && !isPendingMember(saved.members[account]);
 }
 
 function displayProfile(id) {
@@ -437,28 +443,42 @@ function reviewLikes(state, reviewId, commentId = null) {
   return (commentId ? state.commentLikes?.[reviewId]?.[commentId] : state.likes?.[reviewId]) || [];
 }
 
-function countReceivedHearts(state) {
-  const totals = new Map();
-  function addHearts(author, likes) {
-    const count = likes.filter((profile) => profile !== author).length;
-    if (count) totals.set(author, (totals.get(author) || 0) + count);
+function countReviewActivity(state) {
+  const activity = new Map();
+
+  function forAccount(account) {
+    if (!activity.has(account)) activity.set(account, { reviews: 0, sentHearts: 0, receivedHearts: 0, comments: 0 });
+    return activity.get(account);
   }
-  for (const review of [...state.posts, ...catalog]) {
-    addHearts(review.author, reviewLikes(state, review.id));
-    for (const comment of reviewComments(state, review.id)) {
-      if (!comment.deleted) addHearts(comment.author, reviewLikes(state, review.id, comment.id));
+
+  function addHearts(author, likes) {
+    const recipient = forAccount(author);
+    for (const sender of likes) {
+      if (sender === author) continue;
+      recipient.receivedHearts++;
+      forAccount(sender).sentHearts++;
     }
   }
-  return totals;
+
+  for (const review of [...state.posts, ...catalog]) {
+    forAccount(review.author).reviews++;
+    addHearts(review.author, reviewLikes(state, review.id));
+    for (const comment of reviewComments(state, review.id)) {
+      if (comment.deleted) continue;
+      forAccount(comment.author).comments++;
+      addHearts(comment.author, reviewLikes(state, review.id, comment.id));
+    }
+  }
+  return activity;
 }
 
 function preserveTemperatureLevels(before, after) {
   if (before.likes === after.likes && before.commentLikes === after.commentLikes) return after;
   const levels = new Map(Object.entries(before.profileTemperatureLevels || {}));
   // Stored levels record the highest heart total in groups of five.
-  for (const totals of [countReceivedHearts(before), countReceivedHearts(after)]) {
-    for (const [author, total] of totals) {
-      const level = Math.floor(total / heartsPerStoredTemperatureLevel);
+  for (const activity of [countReviewActivity(before), countReviewActivity(after)]) {
+    for (const [author, { receivedHearts }] of activity) {
+      const level = Math.floor(receivedHearts / heartsPerStoredTemperatureLevel);
       if (level > (levels.get(author) || 0)) levels.set(author, level);
     }
   }
@@ -491,7 +511,7 @@ function renderTemperature(element, state, account, total) {
 }
 
 function renderProfileStats(container, state, account) {
-  const total = countReceivedHearts(state).get(account) || 0;
+  const total = countReviewActivity(state).get(account)?.receivedHearts || 0;
   container.querySelector(".profile-heart-count").textContent = `${total.toLocaleString("ko-KR")}개`;
   renderTemperature(container.querySelector(".profile-temperature"), state, account, total);
 }
@@ -499,10 +519,10 @@ function renderProfileStats(container, state, account) {
 function renderAuthorTemperatures(container, state) {
   const badges = container.querySelectorAll(".author-temperature[data-author]");
   if (!badges.length) return;
-  const totals = countReceivedHearts(state);
+  const activity = countReviewActivity(state);
   for (const badge of badges) {
     const account = badge.dataset.author;
-    renderTemperature(badge, state, account, totals.get(account) || 0);
+    renderTemperature(badge, state, account, activity.get(account)?.receivedHearts || 0);
     badge.hidden = false;
   }
 }
@@ -1085,10 +1105,99 @@ function renderReviewList(reviews, emptyMessage) {
   renderAuthorTemperatures(reviewList, saved);
 }
 
+function approveMember(account) {
+  if (activeAccount !== "crew") return;
+  const status = byId("management-status");
+  let message = "이미 처리된 신청이에요.";
+  try {
+    saved = updateSaved((state) => {
+      const member = state.members?.[account];
+      if (!member || !isPendingMember(member)) return state;
+      message = `${member.name}님의 가입을 승인했어요.`;
+      return { ...state, members: { ...state.members, [account]: { ...member, approval: "approved" } } };
+    });
+  } catch {
+    status.textContent = "승인 결과를 저장하지 못했어요. 다시 시도해 주세요.";
+    return;
+  }
+  renderMemberManagement();
+  status.textContent = message;
+  byId("pending-members-title").focus();
+}
+
+function renderMemberManagement() {
+  const canManage = activeAccount === "crew";
+  const pendingList = byId("pending-members");
+  const activityTable = byId("member-activity");
+  byId("management-content").hidden = !canManage;
+  byId("management-access").hidden = canManage;
+  byId("management-login").hidden = Boolean(activeAccount);
+  if (!canManage) {
+    pendingList.replaceChildren();
+    activityTable.replaceChildren();
+    byId("management-status").textContent = "";
+    return;
+  }
+
+  const pending = Object.entries(saved.members || {}).filter(([, member]) => isPendingMember(member));
+  byId("pending-member-count").textContent = `${pending.length.toLocaleString("ko-KR")}명`;
+  byId("pending-members-empty").hidden = pending.length > 0;
+  pendingList.replaceChildren(...pending.map(([account, member]) => {
+    const item = document.createElement("li");
+    const picture = document.createElement("span");
+    picture.setAttribute("aria-hidden", "true");
+    avatar(picture, displayProfile(account), "mini");
+    const identity = document.createElement("div");
+    const name = document.createElement("strong");
+    name.textContent = member.name;
+    identity.append(name);
+    if (member.requestedAt) {
+      const date = document.createElement("time");
+      date.dateTime = member.requestedAt;
+      date.className = "muted";
+      date.textContent = formatter.format(new Date(member.requestedAt));
+      identity.append(date);
+    }
+    const approve = document.createElement("button");
+    approve.type = "button";
+    approve.className = "primary";
+    approve.textContent = "승인";
+    approve.setAttribute("aria-label", `${member.name} 가입 승인`);
+    approve.addEventListener("click", () => approveMember(account));
+    item.append(picture, identity, approve);
+    return item;
+  }));
+
+  const members = [...Object.keys(saved.members || {}), ...Object.keys(people)]
+    .filter((id) => id !== "crew" && hasAccount(id))
+    .map((id) => ({ id, name: displayProfile(id).name }))
+    .sort((left, right) => left.name.localeCompare(right.name, "ko-KR"));
+  const activity = countReviewActivity(saved);
+  byId("approved-member-count").textContent = `${members.length.toLocaleString("ko-KR")}명`;
+  byId("approved-members-empty").hidden = members.length > 0;
+  byId("member-activity-table").hidden = members.length === 0;
+  activityTable.replaceChildren(...members.map(({ id, name }) => {
+    const row = document.createElement("tr");
+    const member = document.createElement("th");
+    member.scope = "row";
+    const link = document.createElement("a");
+    link.href = reviewAuthorUrl(id);
+    link.textContent = name;
+    member.append(link);
+    row.append(member);
+    const stats = activity.get(id);
+    for (const metric of ["reviews", "sentHearts", "receivedHearts", "comments"]) {
+      row.insertCell().textContent = (stats?.[metric] || 0).toLocaleString("ko-KR");
+    }
+    return row;
+  }));
+}
+
 function render() {
   const signedIn = Boolean(activeAccount);
   const staff = activeAccount === "crew";
   const canWrite = signedIn && !staff;
+  byId("manage-link").hidden = !staff;
   byId("login-label").hidden = signedIn;
   headerAvatar.hidden = !signedIn;
   accountTrigger.classList.toggle("signed-in", signedIn);
@@ -1101,6 +1210,10 @@ function render() {
     headerAvatar.replaceChildren();
   }
   byId("edit-profile").hidden = !canWrite;
+  if (isManagementPage) {
+    renderMemberManagement();
+    return;
+  }
   const allReviews = [...saved.posts, ...catalog];
   if (isReviewPage) {
     renderReviewPage(allReviews.find((review) => review.id === reviewPageId));
@@ -1335,7 +1448,9 @@ function openAccountDialog(request = null) {
 }
 
 function renderLoginOptions() {
-  const accounts = [...Object.keys(saved.members || {}), ...Object.keys(people)];
+  const members = Object.entries(saved.members || {});
+  byId("account-pending-note").hidden = !members.some(([, profile]) => isPendingMember(profile));
+  const accounts = [...members.filter(([, profile]) => !isPendingMember(profile)).map(([id]) => id), ...Object.keys(people)];
   const availableAccounts = reviewLoginRequest?.place
     ? accounts.filter((account) => account !== "crew")
     : accounts;
@@ -1350,6 +1465,11 @@ function renderLoginOptions() {
 }
 
 function selectAccount(account) {
+  saved = readSaved();
+  if (account && !hasAccount(account)) {
+    renderLoginOptions();
+    return;
+  }
   const request = reviewLoginRequest;
   reviewLoginRequest = null;
   activeAccount = account;
@@ -1357,8 +1477,9 @@ function selectAccount(account) {
   storeSignIn(account);
   accountDialog.close();
   render();
-  if (account && request?.place) {
-    openReviewForm(null, request.place);
+  const place = account && account !== "crew" && (request?.place || takeSignupPlace());
+  if (place) {
+    openReviewForm(null, place);
     return;
   }
   const target = account && request && byId(`review-${request.reviewId}`)?.querySelector(request.target);
@@ -1366,6 +1487,7 @@ function selectAccount(account) {
 }
 
 accountTrigger.addEventListener("click", () => openAccountDialog());
+byId("management-login").addEventListener("click", () => openAccountDialog());
 signOut.addEventListener("click", () => selectAccount(null));
 byId("account-login-view").querySelector(".join-link").addEventListener("click", () => {
   if (!reviewLoginRequest?.place) return;
@@ -1387,7 +1509,7 @@ function setReviewView(view) {
 
 reviewViewButtons.forEach((button) => button.addEventListener("click", () => setReviewView(button.dataset.view)));
 byId("profile-my-reviews").addEventListener("click", (event) => {
-  if (isReviewPage || isAuthorPage || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  if (isReviewPage || isAuthorPage || isManagementPage || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
   accountDialog.close();
   setReviewView("mine");
@@ -1398,6 +1520,9 @@ byId("profile-my-reviews").addEventListener("click", (event) => {
 window.addEventListener("storage", ({ key }) => {
   if (key !== storageKey) return;
   const state = readSaved();
+  if (isManagementPage || (accountDialog.open && !activeAccount)) saved = state;
+  if (isManagementPage) renderMemberManagement();
+  if (accountDialog.open && !activeAccount) renderLoginOptions();
   if (accountDialog.open && activeAccount) renderProfileStats(accountProfile, state, activeAccount);
   if (!authorProfile.hidden) renderProfileStats(authorProfile, state, reviewAuthorId);
   renderAuthorTemperatures(reviewList, state);
@@ -1507,6 +1632,23 @@ reviewDialog.addEventListener("cancel", (event) => {
   if (reviewSubmit.disabled) event.preventDefault();
 });
 
+function takeSignupPlace() {
+  if (isReviewPage || isAuthorPage || isManagementPage) return null;
+  try {
+    const place = JSON.parse(sessionStorage.getItem(mapReviewSignupKey));
+    sessionStorage.removeItem(mapReviewSignupKey);
+    return place?.id && place.name ? place : null;
+  } catch {
+    return null;
+  }
+}
+
+if (isManagementPage) {
+  byId("site-hero").hidden = true;
+  byId("review-area").hidden = true;
+  byId("member-management").hidden = false;
+  document.title = "회원 관리 · 고등어봉초밥";
+}
 if (isReviewPage || isAuthorPage) {
   byId("site-hero").hidden = true;
   byId("review-page-back").hidden = false;
@@ -1528,15 +1670,9 @@ if (isReviewPage && pageUrl.hash.startsWith("#comment-")) {
   document.querySelector(".comment-item:target")?.scrollIntoView({ block: "center" });
 }
 
-if (!isReviewPage && !isAuthorPage) {
-  let place;
-  try {
-    place = JSON.parse(sessionStorage.getItem(mapReviewSignupKey));
-    sessionStorage.removeItem(mapReviewSignupKey);
-  } catch {
-    // There is no resumable search when session storage is unavailable.
-  }
-  if (activeAccount && activeAccount !== "crew" && place?.id && place.name) openReviewForm(null, place);
+if (activeAccount && activeAccount !== "crew") {
+  const place = takeSignupPlace();
+  if (place) openReviewForm(null, place);
 }
 
 window.addEventListener("pageshow", ({ persisted }) => {

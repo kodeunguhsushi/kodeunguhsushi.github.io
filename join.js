@@ -85,7 +85,10 @@ joinForm.addEventListener("submit", async (event) => {
   try {
     updateSaved((state) => ({
       ...state,
-      members: { ...state.members, [account]: { name, photo, birthday: { month, day } } },
+      members: {
+        ...state.members,
+        [account]: { name, photo, birthday: { month, day }, approval: "pending", requestedAt: new Date().toISOString() },
+      },
     }));
   } catch {
     joinError.textContent = "브라우저에 프로필을 저장하지 못했어요. 저장 공간이나 사이트 설정을 확인해 주세요.";
@@ -93,7 +96,11 @@ joinForm.addEventListener("submit", async (event) => {
     joinSubmit.disabled = false;
     return;
   }
-  window.location.replace(storeSignIn(account) ? "./" : "./?login=1");
+  if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);
+  joinForm.hidden = true;
+  document.querySelector("#join-intro").hidden = true;
+  document.querySelector("#join-complete").hidden = false;
+  document.querySelector("#join-complete a").focus();
 });
 
 updateDays();

@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..900&amp;display=swap">
   <link rel="stylesheet" href="./style.css?v=photo-upload">
   <script src="./profile-data.js?v=photo-100kb" defer></script>
-  <script src="./join.js?v=photo-100kb" defer></script>
+  <script src="./join.js?v=member-management" defer></script>
 </head>
 <body>
   <header class="top">
@@ -24,7 +24,7 @@
   <main class="frame join-main">
     <section class="join-card" aria-labelledby="join-title">
       <h1 id="join-title">신규 가입</h1>
-      <p class="join-intro">후기에 사용할 프로필을 만들어 주세요.</p>
+      <p class="join-intro" id="join-intro">후기에 사용할 프로필을 만들어 주세요.</p>
       <form id="join-form" aria-describedby="join-storage-note">
         <fieldset class="join-fields" id="join-fields">
           <legend class="sr-only">프로필 정보</legend>
@@ -59,10 +59,14 @@
           </fieldset>
         </fieldset>
         <p id="join-error" class="error join-error" role="alert"></p>
-        <p class="muted join-note" id="join-storage-note">가입 정보는 이 브라우저에만 저장돼요.</p>
-        <button id="join-submit" class="primary join-submit" type="submit" disabled>가입하기</button>
+        <p class="muted join-note" id="join-storage-note">가입 신청은 이 브라우저에 저장되며, 관리자 승인 후 로그인할 수 있어요.</p>
+        <button id="join-submit" class="primary join-submit" type="submit" disabled>가입 신청</button>
         <noscript><p class="error">가입을 하려면 브라우저에서 자바스크립트를 켜 주세요.</p></noscript>
       </form>
+      <div id="join-complete" hidden>
+        <p class="join-note" role="status">가입 신청을 완료했어요. 관리자 승인 후 로그인할 수 있어요.</p>
+        <a class="secondary join-link" href="./">홈으로</a>
+      </div>
     </section>
   </main>
 </body>

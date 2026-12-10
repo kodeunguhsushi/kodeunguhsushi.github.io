@@ -34,6 +34,7 @@ button:disabled { cursor: progress; opacity: .65; }
 .brand img { width: 34px; height: 34px; padding: 3px; border-radius: 50%; background: var(--accent-light); flex: 0 0 auto; }
 .top .secondary { min-height: 42px; border-color: transparent; background: var(--accent-light); color: var(--accent-ink); }
 .top .secondary:hover { border-color: var(--field); }
+.top-account-actions { display: flex; align-items: center; gap: 8px; }
 #account-trigger.signed-in { padding: 0; border: 0; border-radius: 50%; background: transparent; }
 #account-trigger.signed-in:hover { box-shadow: 0 0 0 2px var(--accent); }
 .account-list { display: grid; gap: 8px; margin: 14px 0; }
@@ -105,6 +106,24 @@ button:disabled { cursor: progress; opacity: .65; }
 .hero-intro { margin-top: 16px; color: var(--muted); word-break: keep-all; }
 .review-area { padding-block: 30px 50px; }
 .sample-note { margin-bottom: 18px; font-size: .82rem; color: var(--muted); }
+.member-management h1 { margin-bottom: 8px; font-size: clamp(1.6rem, 4vw, 2.2rem); }
+.management-card { margin-bottom: 16px; padding: clamp(12px, 3vw, 22px); border: 1px solid var(--rule); border-radius: 16px; background: var(--panel); }
+.management-section-head, .pending-members li { display: flex; align-items: center; gap: 8px; }
+.management-section-head { justify-content: space-between; margin-bottom: 8px; }
+.management-section-head h2 { font-size: 1.05rem; }
+#management-login { margin-top: 10px; }
+#management-status:not(:empty) { margin-top: 8px; color: var(--accent-ink); font-size: .85rem; }
+.pending-members { margin: 0; padding: 0; list-style: none; }
+.pending-members li { padding: 8px 0; border-top: 1px solid var(--rule); }
+.pending-members li > div { min-width: 0; overflow-wrap: anywhere; }
+.pending-members time { display: block; }
+.pending-members button { margin-inline-start: auto; }
+.member-activity-table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+.member-activity-table :is(th, td) { padding: 8px clamp(3px, 1.5vw, 10px); border-top: 1px solid var(--rule); text-align: center; font-variant-numeric: tabular-nums; }
+.member-activity-table th:first-child { width: 34%; text-align: start; overflow-wrap: anywhere; }
+.member-activity-table thead { background: var(--paper); }
+.member-activity-table a { color: var(--accent-ink); text-decoration: none; }
+.member-activity-table a:hover { text-decoration: underline; }
 .review, .empty { background: var(--panel); border: 1px solid var(--rule); border-radius: 16px; }
 .small-label { color: var(--accent-ink); font-weight: 800; font-size: .875rem; }
 .profile-identity { gap: 11px; margin: 13px 0 16px; }

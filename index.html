@@ -22,11 +22,11 @@
   <link rel="preconnect" href="https://maps.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..900&amp;display=swap">
   <link rel="stylesheet" href="./maplibre-gl.css">
-  <link rel="stylesheet" href="./style.css?v=map-review-stars">
+  <link rel="stylesheet" href="./style.css?v=member-management">
   <script src="./kakao-maps.js" data-kakao-maps-key="9cca2c91d44d347af6a253d596c06b08" defer></script>
   <script src="./google-maps.js?v=map-search" data-google-maps-key="AIzaSyAsbT01iz8ZkPuL5cWgd87Yfi_LML6bKAY" data-google-map-id="b03e394f5cefa157fd13182b" defer></script>
   <script src="./profile-data.js?v=photo-100kb" defer></script>
-  <script src="./app.js?v=review-photo-links" defer></script>
+  <script src="./app.js?v=member-management" defer></script>
   <script src="./maplibre-gl.js" defer></script>
   <script src="./banner-map.js?v=map-review-stars" defer></script>
 </head>
@@ -34,10 +34,13 @@
   <header class="top">
     <div class="frame top-content">
       <a class="brand" href="./" aria-label="고등어봉초밥 처음으로"><img src="./mackerel-sushi.png" alt="" width="38" height="38">고등어봉초밥</a>
-      <button class="secondary" type="button" id="account-trigger" aria-haspopup="dialog">
-        <span id="login-label">로그인</span>
-        <span class="avatar" id="account-avatar" aria-hidden="true" hidden></span>
-      </button>
+      <div class="top-account-actions">
+        <a class="secondary join-link" id="manage-link" href="./?manage=1" hidden>관리</a>
+        <button class="secondary" type="button" id="account-trigger" aria-haspopup="dialog">
+          <span id="login-label">로그인</span>
+          <span class="avatar" id="account-avatar" aria-hidden="true" hidden></span>
+        </button>
+      </div>
     </div>
   </header>
   <main>
@@ -86,7 +89,44 @@
         </section>
       </div>
     </section>
-    <div class="frame review-area">
+    <section class="frame review-area member-management" id="member-management" aria-labelledby="management-title" hidden>
+      <a class="review-page-back" href="./">← 맛집 지도</a>
+      <h1 id="management-title">회원 관리</h1>
+      <div id="management-access" class="management-card" hidden>
+        <p>관리자 프로필로 로그인하면 회원을 관리할 수 있어요.</p>
+        <button class="primary" type="button" id="management-login">로그인</button>
+      </div>
+      <div id="management-content" hidden>
+        <p class="sample-note">이 브라우저에 저장된 가입 신청과 활동 기록을 관리하는 체험 화면이에요.</p>
+        <section class="management-card" aria-labelledby="pending-members-title">
+          <div class="management-section-head">
+            <h2 id="pending-members-title" tabindex="-1">승인 대기</h2>
+            <span id="pending-member-count" class="muted"></span>
+          </div>
+          <p id="pending-members-empty" class="muted">승인 대기 중인 회원이 없어요.</p>
+          <ul id="pending-members" class="pending-members"></ul>
+          <p id="management-status" role="status"></p>
+        </section>
+        <section class="management-card" aria-labelledby="member-activity-title">
+          <div class="management-section-head">
+            <h2 id="member-activity-title">회원 활동</h2>
+            <span id="approved-member-count" class="muted"></span>
+          </div>
+          <p id="approved-members-empty" class="muted" hidden>승인된 회원이 없어요.</p>
+          <table id="member-activity-table" class="member-activity-table" aria-labelledby="member-activity-title">
+            <thead><tr>
+              <th scope="col">회원</th>
+              <th scope="col">쓴 후기</th>
+              <th scope="col">보낸 하트</th>
+              <th scope="col">받은 하트</th>
+              <th scope="col">쓴 댓글</th>
+            </tr></thead>
+            <tbody id="member-activity"></tbody>
+          </table>
+        </section>
+      </div>
+    </section>
+    <div class="frame review-area" id="review-area">
       <a class="review-page-back" id="review-page-back" href="./#reviews-title" hidden>← 전체 후기</a>
       <p class="sample-note">체험용 예시입니다. 후기, 사진, 하트와 댓글은 이 브라우저에만 저장됩니다.</p>
       <section class="author-profile" id="author-profile" aria-labelledby="author-profile-name" hidden>
@@ -135,6 +175,7 @@
     </div>
     <div id="account-login-view">
       <p class="muted">이 브라우저에서 사용할 프로필을 선택해 주세요.</p>
+      <p id="account-pending-note" class="muted" hidden>가입 승인 대기 중인 프로필은 관리자 승인 후 로그인할 수 있어요.</p>
       <div class="account-list" id="account-list"></div>
       <div class="account-actions"><a class="primary join-link" href="./join.html">신규 가입</a></div>
     </div>
