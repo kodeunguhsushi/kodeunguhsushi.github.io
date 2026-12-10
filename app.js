@@ -20,7 +20,6 @@ const noReviewCategory = "미분류";
 const defaultReviewCategory = "일식";
 const registerCategoryOption = "카테고리 등록";
 const maxReviewPhotos = 10;
-const maxReviewPhotoEncodedLength = 220_000;
 const baseProfileTemperature = 36.5;
 const heartsPerTemperatureLevel = 5;
 const temperaturePerLevel = 0.1;
@@ -991,7 +990,7 @@ profilePictureInput.addEventListener("change", () => {
   profileError.textContent = "";
   const file = profilePictureInput.files[0];
   if (file && !isSupportedPhoto(file)) {
-    profileError.textContent = "15MB 이하의 JPG, PNG, WebP 사진을 선택해 주세요.";
+    profileError.textContent = unsupportedPhotoMessage;
     profilePictureInput.value = "";
   } else if (file) {
     profilePreviewUrl = URL.createObjectURL(file);
@@ -1072,7 +1071,7 @@ photoInput.addEventListener("change", () => {
     return;
   }
   if (files.some((file) => !isSupportedPhoto(file))) {
-    error.textContent = "15MB 이하의 JPG, PNG, WebP 사진을 선택해 주세요.";
+    error.textContent = unsupportedPhotoMessage;
     return;
   }
   error.textContent = "";
@@ -1268,7 +1267,7 @@ reviewForm.addEventListener("submit", async (event) => {
   photoInput.disabled = true;
   const photos = [];
   try {
-    for (const file of files) photos.push(await makePhoto(file, 1100, maxReviewPhotoEncodedLength));
+    for (const file of files) photos.push(await makePhoto(file));
   } catch {
     error.textContent = "사진을 읽지 못했습니다. 다른 사진으로 다시 시도해 주세요.";
     return;

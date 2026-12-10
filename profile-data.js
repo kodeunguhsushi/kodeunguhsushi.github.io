@@ -1,7 +1,10 @@
 const storageKey = "steplog-review-sample-v1";
 const accountKey = "hanip-demo-account";
 const imageTypes = ["image/jpeg", "image/png", "image/webp"];
-const maxImageBytes = 15 * 1024 * 1024;
+const maxPhotoUploadMB = 20;
+const maxImageBytes = maxPhotoUploadMB * 1024 * 1024;
+const maxStoredPhotoBytes = 100_000;
+const unsupportedPhotoMessage = `${maxPhotoUploadMB}MB 이하의 JPG, PNG, WebP 사진을 선택해 주세요.`;
 let supportsWebPEncoding;
 
 function readSaved() {
@@ -53,8 +56,8 @@ function isSupportedPhoto(file) {
   return imageTypes.includes(file.type) && file.size <= maxImageBytes;
 }
 
-function encodePhotoCanvas(canvas) {
-  const jpeg = canvas.toDataURL("image/jpeg", 0.78);
+function encodePhotoCanvas(canvas, quality = 0.80) {
+  const jpeg = canvas.toDataURL("image/jpeg", quality - 0.02);
   if (supportsWebPEncoding === undefined) {
     const probe = document.createElement("canvas");
     probe.width = probe.height = 1;
@@ -62,11 +65,17 @@ function encodePhotoCanvas(canvas) {
   }
   if (!supportsWebPEncoding) return jpeg;
 
-  const webp = canvas.toDataURL("image/webp", 0.80);
+  const webp = canvas.toDataURL("image/webp", quality);
   return webp.startsWith("data:image/webp;") && webp.length < jpeg.length ? webp : jpeg;
 }
 
-async function makePhoto(file, maxSize = 1100, maxEncodedLength = Infinity) {
+function storedPhotoSize(dataUrl) {
+  const encodedLength = dataUrl.length - dataUrl.indexOf(",") - 1;
+  const padding = dataUrl.endsWith("==") ? 2 : Number(dataUrl.endsWith("="));
+  return encodedLength * 3 / 4 - padding;
+}
+
+async function makePhoto(file, maxSize = 1100) {
   const bitmap = await createImageBitmap(file);
   try {
     let scale = Math.min(1, maxSize / Math.max(bitmap.width, bitmap.height));
@@ -81,9 +90,13 @@ async function makePhoto(file, maxSize = 1100, maxEncodedLength = Infinity) {
       return encodePhotoCanvas(canvas);
     }
     let photo = encode();
-    while (photo.length > maxEncodedLength && Math.max(canvas.width, canvas.height) > 1) {
-      scale *= Math.min(0.85, Math.sqrt(maxEncodedLength / photo.length));
+    if (storedPhotoSize(photo) > maxStoredPhotoBytes) photo = encodePhotoCanvas(canvas, 0.72);
+    let bytes = storedPhotoSize(photo);
+    while (bytes > maxStoredPhotoBytes) {
+      if (Math.max(canvas.width, canvas.height) === 1) throw new Error("Photo exceeds the storage limit");
+      scale *= Math.min(0.85, Math.sqrt(maxStoredPhotoBytes / bytes));
       photo = encode();
+      bytes = storedPhotoSize(photo);
     }
     return photo;
   } finally {

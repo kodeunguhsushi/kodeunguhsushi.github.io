@@ -41,7 +41,7 @@ joinPhoto.addEventListener("change", () => {
   const file = joinPhoto.files[0];
   joinError.textContent = "";
   if (file && !isSupportedPhoto(file)) {
-    joinError.textContent = "15MB 이하의 JPG, PNG, WebP 사진을 선택해 주세요.";
+    joinError.textContent = unsupportedPhotoMessage;
     joinPhoto.value = "";
   } else if (file) {
     photoPreviewUrl = URL.createObjectURL(file);
