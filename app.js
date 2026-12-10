@@ -20,9 +20,12 @@ const noReviewCategory = "미분류";
 const defaultReviewCategory = "일식";
 const registerCategoryOption = "카테고리 등록";
 const maxReviewPhotos = 10;
-const baseProfileTemperature = 36.5;
-const heartsPerTemperatureLevel = 5;
-const temperaturePerLevel = 0.1;
+const baseProfileTemperatureTenths = 365;
+const heartsPerStoredTemperatureLevel = 5;
+const profileTemperatureBands = [
+  { upperBound: 400, heartsPerStep: 5 },
+  { upperBound: 500, heartsPerStep: 10 },
+];
 
 const catalog = [
   {
@@ -452,20 +455,32 @@ function countReceivedHearts(state) {
 function preserveTemperatureLevels(before, after) {
   if (before.likes === after.likes && before.commentLikes === after.commentLikes) return after;
   const levels = new Map(Object.entries(before.profileTemperatureLevels || {}));
-  // Keep levels already earned, including those reached before levels were stored.
+  // Stored levels record the highest heart total in groups of five.
   for (const totals of [countReceivedHearts(before), countReceivedHearts(after)]) {
     for (const [author, total] of totals) {
-      const level = Math.floor(total / heartsPerTemperatureLevel);
+      const level = Math.floor(total / heartsPerStoredTemperatureLevel);
       if (level > (levels.get(author) || 0)) levels.set(author, level);
     }
   }
   return { ...after, profileTemperatureLevels: Object.fromEntries(levels) };
 }
 
+function profileTemperatureFromHearts(hearts) {
+  let tenths = baseProfileTemperatureTenths;
+  for (const { upperBound, heartsPerStep } of profileTemperatureBands) {
+    const steps = Math.min(upperBound - tenths, Math.floor(hearts / heartsPerStep));
+    tenths += steps;
+    hearts -= steps * heartsPerStep;
+    if (tenths < upperBound) return tenths / 10;
+  }
+  return (tenths + Math.floor(hearts / 15)) / 10;
+}
+
 function renderTemperature(element, state, account, total) {
-  const level = Math.max(state.profileTemperatureLevels?.[account] || 0, Math.floor(total / heartsPerTemperatureLevel));
-  const degrees = (baseProfileTemperature + level * temperaturePerLevel).toFixed(1);
-  const temperature = Number(degrees);
+  const storedLevel = state.profileTemperatureLevels?.[account] || 0;
+  const peakHearts = Math.max(total, storedLevel * heartsPerStoredTemperatureLevel);
+  const temperature = profileTemperatureFromHearts(peakHearts);
+  const degrees = temperature.toFixed(1);
   let band = "green";
   if (temperature > 50) band = "red";
   else if (temperature > 40) band = "orange";
