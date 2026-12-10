@@ -162,8 +162,7 @@ h2 { font-size: clamp(1.35rem, 4vw, 1.7rem); line-height: 1.24; letter-spacing: 
 .review-body { margin-top: 7px; }
 .review-body, .comment-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .review-body a, .comment-text[href] { display: block; }
-:is(.review-body a, .comment-text)[href] { color: inherit; text-decoration: none; text-underline-offset: .18em; }
-:is(.review-body a, .comment-text)[href]:hover { text-decoration: underline; }
+:is(.review-body a, .comment-text)[href] { color: inherit; text-decoration: none; }
 .photos { display: flex; gap: 2px; }
 .photos :is(button, a) { display: block; flex: 1 1 0; min-width: 0; border: 0; padding: 0; aspect-ratio: 3 / 2; overflow: hidden; background: var(--accent-light); }
 .photos :is(button, a):only-child { aspect-ratio: 1.8; }
