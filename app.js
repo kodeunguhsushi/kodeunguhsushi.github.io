@@ -73,6 +73,7 @@ const reviewTemplate = byId("review-template");
 const commentTemplate = byId("comment-template");
 const reviewDialog = byId("review-dialog");
 const photoDialog = byId("photo-dialog");
+const photoGalleryTemplate = byId("photo-gallery-template");
 const deleteDialog = byId("delete-dialog");
 const reviewForm = byId("review-form");
 const reviewBodyInput = byId("review-body");
@@ -500,10 +501,75 @@ function deleteReview(review, error) {
   window.location.replace("./#reviews-title");
 }
 
-function showPhoto(src) {
-  byId("large-photo").src = src;
-  photoDialog.showModal();
+function createPhotoGallery(photos, wrapPhoto) {
+  const gallery = photoGalleryTemplate.content.firstElementChild.cloneNode(true);
+  const track = gallery.querySelector(".photo-track");
+  const counter = gallery.querySelector(".photo-count");
+  const previous = gallery.querySelector(".photo-previous");
+  const next = gallery.querySelector(".photo-next");
+  const lastIndex = photos.length - 1;
+  let currentIndex = 0;
+
+  track.append(...photos.map((src, index) => {
+    const slide = document.createElement("div");
+    slide.className = "photo-slide";
+    const image = document.createElement("img");
+    image.src = src;
+    image.alt = wrapPhoto ? "" : `후기 사진 ${index + 1}`;
+    image.draggable = false;
+    slide.append(wrapPhoto ? wrapPhoto(image, index) : image);
+    return slide;
+  }));
+
+  function showPosition(index) {
+    currentIndex = index;
+    counter.textContent = `${index + 1} / ${photos.length}`;
+    previous.setAttribute("aria-disabled", String(index === 0));
+    next.setAttribute("aria-disabled", String(index === lastIndex));
+  }
+
+  function goTo(index, behavior = "auto") {
+    const target = Math.max(0, Math.min(index, lastIndex));
+    track.scrollTo({ left: target * track.clientWidth, behavior });
+    if (behavior === "auto") showPosition(target);
+  }
+
+  showPosition(0);
+  if (lastIndex > 0) {
+    previous.hidden = false;
+    next.hidden = false;
+    function moveBy(step) {
+      const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+      goTo(currentIndex + step, behavior);
+    }
+    previous.addEventListener("click", () => moveBy(-1));
+    next.addEventListener("click", () => moveBy(1));
+    gallery.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      moveBy(event.key === "ArrowLeft" ? -1 : 1);
+    });
+    track.addEventListener("scroll", () => {
+      if (!track.clientWidth) return;
+      const index = Math.max(0, Math.min(Math.round(track.scrollLeft / track.clientWidth), lastIndex));
+      if (index !== currentIndex) showPosition(index);
+    }, { passive: true });
+    if (!wrapPhoto) track.tabIndex = 0;
+  }
+  return { gallery, goTo };
 }
+
+function showPhoto(photos, index) {
+  const { gallery, goTo } = createPhotoGallery(photos);
+  byId("large-photos").replaceChildren(gallery);
+  photoDialog.showModal();
+  goTo(index);
+  gallery.querySelector(".photo-track[tabindex]")?.focus({ preventScroll: true });
+}
+
+photoDialog.addEventListener("close", () => {
+  if (!photoDialog.open) byId("large-photos").replaceChildren();
+});
 
 function bindReviewHeart(button, reviewId, error, commentId = null) {
   const count = button.querySelector(".like-count");
@@ -785,24 +851,28 @@ function renderReview(review) {
     rating.hidden = false;
   }
 
-  const gallery = card.querySelector(".photos");
-  review.photos.forEach((src, index) => {
-    const control = document.createElement(isReviewPage ? "button" : "a");
-    if (isReviewPage) {
-      control.type = "button";
-      control.setAttribute("aria-label", `후기 사진 ${index + 1} 크게 보기`);
-      control.addEventListener("click", () => showPhoto(src));
-    } else {
-      control.href = reviewUrl;
-      control.setAttribute("aria-label", `${restaurantName} 사진 ${index + 1}에서 후기 보기`);
-    }
-    const image = document.createElement("img");
-    image.src = src;
-    image.alt = "";
-    control.append(image);
-    gallery.append(control);
-  });
-  gallery.hidden = review.photos.length === 0;
+  if (review.photos.length) {
+    const photoArea = card.querySelector(".photos");
+    const { gallery, goTo } = createPhotoGallery(review.photos, (image, index) => {
+      const control = document.createElement(isReviewPage ? "button" : "a");
+      const number = index + 1;
+      if (isReviewPage) {
+        control.type = "button";
+        control.setAttribute("aria-label", `후기 사진 ${number} 크게 보기`);
+        control.addEventListener("click", () => showPhoto(review.photos, index));
+      } else {
+        control.href = index ? `${reviewUrl}#photo-${number}` : reviewUrl;
+        control.setAttribute("aria-label", `${restaurantName} 사진 ${number}에서 후기 보기`);
+        control.draggable = false;
+      }
+      control.append(image);
+      return control;
+    });
+    photoArea.append(gallery);
+    photoArea.hidden = false;
+    const sharedPhoto = isReviewPage && /^#photo-(\d+)$/.exec(pageUrl.hash);
+    if (sharedPhoto) requestAnimationFrame(() => goTo(Number(sharedPhoto[1]) - 1));
+  }
 
   setupReviewDiscussion(card, review.id);
   if (isReviewPage && activeAccount === review.author && saved.posts.some((post) => post.id === review.id)) {

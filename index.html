@@ -22,11 +22,11 @@
   <link rel="preconnect" href="https://maps.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..900&amp;display=swap">
   <link rel="stylesheet" href="./maplibre-gl.css">
-  <link rel="stylesheet" href="./style.css?v=temperature-colors">
+  <link rel="stylesheet" href="./style.css?v=review-photo-gallery">
   <script src="./kakao-maps.js" data-kakao-maps-key="9cca2c91d44d347af6a253d596c06b08" defer></script>
   <script src="./google-maps.js?v=map-search" data-google-maps-key="AIzaSyAsbT01iz8ZkPuL5cWgd87Yfi_LML6bKAY" data-google-map-id="b03e394f5cefa157fd13182b" defer></script>
   <script src="./profile-data.js" defer></script>
-  <script src="./app.js?v=temperature-colors" defer></script>
+  <script src="./app.js?v=review-photo-gallery" defer></script>
   <script src="./maplibre-gl.js" defer></script>
   <script src="./banner-map.js?v=map-ready" defer></script>
 </head>
@@ -242,7 +242,7 @@
       <h2 id="photo-title">후기 사진</h2>
       <button type="button" class="close" data-close="photo-dialog" aria-label="사진 닫기">×</button>
     </div>
-    <img alt="선택한 후기 사진" id="large-photo">
+    <div id="large-photos"></div>
   </dialog>
   <dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-description">
     <div class="dialog-head"><h2 id="delete-title"></h2></div>
@@ -252,6 +252,14 @@
       <button class="primary" type="button" id="delete-confirm">삭제</button>
     </div>
   </dialog>
+  <template id="photo-gallery-template">
+    <div class="photo-gallery" role="group" aria-label="후기 사진 모음">
+      <div class="photo-track"></div>
+      <button type="button" class="photo-navigation photo-previous" aria-label="이전 사진" hidden><span aria-hidden="true">‹</span></button>
+      <button type="button" class="photo-navigation photo-next" aria-label="다음 사진" hidden><span aria-hidden="true">›</span></button>
+      <span class="photo-count" role="status"></span>
+    </div>
+  </template>
   <template id="review-template">
     <article class="review">
       <div class="photos" hidden></div>
