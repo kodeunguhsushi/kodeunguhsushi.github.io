@@ -519,12 +519,12 @@ function createPhotoGallery(photos, wrapPhoto) {
   const gallery = photoGalleryTemplate.content.firstElementChild.cloneNode(true);
   const track = gallery.querySelector(".photo-track");
   const counter = gallery.querySelector(".photo-count");
-  const previous = gallery.querySelector(".photo-previous");
-  const next = gallery.querySelector(".photo-next");
+  const dots = gallery.querySelector(".photo-dots");
+  const zoom = wrapPhoto ? null : createPhotoZoom(track);
   const lastIndex = photos.length - 1;
   let currentIndex = 0;
 
-  track.append(...photos.map((src, index) => {
+  const images = photos.map((src, index) => {
     const slide = document.createElement("div");
     slide.className = "photo-slide";
     const image = document.createElement("img");
@@ -532,32 +532,48 @@ function createPhotoGallery(photos, wrapPhoto) {
     image.alt = wrapPhoto ? "" : `후기 사진 ${index + 1}`;
     image.draggable = false;
     slide.append(wrapPhoto ? wrapPhoto(image, index) : image);
-    return slide;
-  }));
+    track.append(slide);
+    return image;
+  });
+
+  if (zoom) {
+    counter.className = "sr-only";
+    if (lastIndex > 0) {
+      dots.hidden = false;
+      photos.forEach((_, index) => {
+        const dot = document.createElement("button");
+        dot.type = "button";
+        dot.setAttribute("aria-label", `사진 ${index + 1} 보기`);
+        dot.addEventListener("click", () => goTo(index));
+        dots.append(dot);
+      });
+    }
+  }
 
   function showPosition(index) {
     currentIndex = index;
     counter.textContent = `${index + 1} / ${photos.length}`;
-    previous.setAttribute("aria-disabled", String(index === 0));
-    next.setAttribute("aria-disabled", String(index === lastIndex));
+    zoom?.setImage(images[index]);
+    for (const [position, dot] of [...dots.children].entries()) {
+      dot.setAttribute("aria-current", String(position === index));
+    }
   }
 
-  function goTo(index, behavior = "auto") {
+  function goTo(index) {
     const target = Math.max(0, Math.min(index, lastIndex));
-    track.scrollTo({ left: target * track.clientWidth, behavior });
-    if (behavior === "auto") showPosition(target);
+    track.scrollLeft = target * track.clientWidth;
+    if (target !== currentIndex) showPosition(target);
+  }
+
+  function moveBy(step) {
+    goTo(currentIndex + step);
   }
 
   showPosition(0);
+  if (zoom || lastIndex > 0) bindPhotoGestures(track, moveBy, zoom);
   if (lastIndex > 0) {
-    previous.hidden = false;
-    next.hidden = false;
-    function moveBy(step) {
-      const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
-      goTo(currentIndex + step, behavior);
-    }
-    previous.addEventListener("click", () => moveBy(-1));
-    next.addEventListener("click", () => moveBy(1));
+    track.tabIndex = 0;
+    track.setAttribute("aria-label", "좌우 방향키로 사진 넘기기");
     gallery.addEventListener("keydown", (event) => {
       if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
       event.preventDefault();
@@ -568,9 +584,132 @@ function createPhotoGallery(photos, wrapPhoto) {
       const index = Math.max(0, Math.min(Math.round(track.scrollLeft / track.clientWidth), lastIndex));
       if (index !== currentIndex) showPosition(index);
     }, { passive: true });
-    if (!wrapPhoto) track.tabIndex = 0;
   }
   return { gallery, goTo };
+}
+
+function createPhotoZoom(track) {
+  const button = byId("photo-zoom");
+  let image;
+  let scale = 1;
+  let x = 0;
+  let y = 0;
+
+  function transform(factor, anchor, dx = 0, dy = 0) {
+    const width = track.clientWidth;
+    const height = track.clientHeight;
+    const bounds = track.getBoundingClientRect();
+    const nextScale = Math.max(1, Math.min(scale * factor, 4));
+    const ratio = nextScale / scale;
+    const anchorX = anchor ? anchor.clientX - bounds.left - width / 2 : 0;
+    const anchorY = anchor ? anchor.clientY - bounds.top - height / 2 : 0;
+    const maxX = Math.max(0, (image.offsetWidth * nextScale - width) / 2);
+    const maxY = Math.max(0, (image.offsetHeight * nextScale - height) / 2);
+    x = Math.max(-maxX, Math.min(maxX, x * ratio + anchorX * (1 - ratio) + dx));
+    y = Math.max(-maxY, Math.min(maxY, y * ratio + anchorY * (1 - ratio) + dy));
+    scale = nextScale;
+    image.style.transform = scale > 1 ? `translate(${x}px, ${y}px) scale(${scale})` : "";
+    track.toggleAttribute("data-zoomed", scale > 1);
+    button.textContent = scale > 1 ? "−" : "+";
+    button.setAttribute("aria-label", scale > 1 ? "사진 확대 초기화" : "사진 확대");
+  }
+
+  function toggle(point) {
+    transform(scale > 1 ? 1 / scale : 2.5, point);
+  }
+
+  button.onclick = () => toggle();
+  return {
+    get active() { return scale > 1; },
+    setImage(nextImage) {
+      if (image) image.style.transform = "";
+      image = nextImage;
+      transform(1 / scale);
+    },
+    toggle,
+    transform,
+  };
+}
+
+function bindPhotoGestures(track, moveBy, zoom) {
+  const pointers = new Map();
+  let start;
+  let dragged = false;
+  let pinched = false;
+  let lastTap;
+
+  track.addEventListener("pointerdown", (event) => {
+    if (!zoom && event.pointerType !== "mouse") {
+      dragged = false;
+      return;
+    }
+    if (event.button !== 0) return;
+    if (pointers.size >= (zoom ? 2 : 1)) return;
+    if (!pointers.size) {
+      start = event;
+      dragged = false;
+      pinched = false;
+    } else {
+      pinched = true;
+      lastTap = null;
+    }
+    pointers.set(event.pointerId, event);
+    if (zoom) track.setPointerCapture(event.pointerId);
+  });
+
+  track.addEventListener("pointermove", (event) => {
+    const previous = pointers.get(event.pointerId);
+    if (!previous) return;
+    pointers.set(event.pointerId, event);
+    const dx = event.clientX - previous.clientX;
+    const dy = event.clientY - previous.clientY;
+    if (!dragged && Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) > 8) {
+      dragged = true;
+      if (!zoom) track.setPointerCapture(event.pointerId);
+    }
+    if (!zoom) return;
+    const other = [...pointers.values()].find((point) => point.pointerId !== event.pointerId);
+    if (other) {
+      const before = Math.hypot(previous.clientX - other.clientX, previous.clientY - other.clientY);
+      const after = Math.hypot(event.clientX - other.clientX, event.clientY - other.clientY);
+      if (before > 0 && after > 0) {
+        zoom.transform(after / before, {
+          clientX: (previous.clientX + other.clientX) / 2,
+          clientY: (previous.clientY + other.clientY) / 2,
+        }, dx / 2, dy / 2);
+      }
+    } else if (zoom.active && (dragged || pinched)) {
+      zoom.transform(1, null, dx, dy);
+    }
+  });
+
+  track.addEventListener("pointerup", (event) => {
+    if (!pointers.delete(event.pointerId) || pointers.size || pinched) return;
+    const dx = event.clientX - start.clientX;
+    const dy = event.clientY - start.clientY;
+    if (dragged) {
+      lastTap = null;
+      if (!zoom?.active && Math.abs(dx) >= 36 && Math.abs(dx) > Math.abs(dy)) moveBy(dx < 0 ? 1 : -1);
+    } else if (zoom) {
+      if (lastTap && event.timeStamp - lastTap.timeStamp <= 350 &&
+          Math.hypot(event.clientX - lastTap.clientX, event.clientY - lastTap.clientY) <= 32) {
+        zoom.toggle(event);
+        lastTap = null;
+      } else {
+        lastTap = event;
+      }
+    }
+  });
+
+  track.addEventListener("pointercancel", (event) => pointers.delete(event.pointerId));
+  if (!zoom) {
+    track.addEventListener("pointerleave", (event) => {
+      if (!track.hasPointerCapture(event.pointerId)) pointers.delete(event.pointerId);
+    });
+    track.addEventListener("click", (event) => {
+      if (dragged && event.detail && event.pointerType !== "touch") event.stopPropagation();
+    }, { capture: true });
+  }
 }
 
 function showPhoto(photos, index) {
@@ -582,7 +721,9 @@ function showPhoto(photos, index) {
 }
 
 photoDialog.addEventListener("close", () => {
-  if (!photoDialog.open) byId("large-photos").replaceChildren();
+  if (photoDialog.open) return;
+  byId("large-photos").replaceChildren();
+  byId("photo-zoom").onclick = null;
 });
 
 function bindReviewHeart(button, reviewId, error, commentId = null) {
@@ -868,17 +1009,10 @@ function renderReview(review) {
   if (review.photos.length) {
     const photoArea = card.querySelector(".photos");
     const { gallery, goTo } = createPhotoGallery(review.photos, (image, index) => {
-      const control = document.createElement(isReviewPage ? "button" : "a");
-      const number = index + 1;
-      if (isReviewPage) {
-        control.type = "button";
-        control.setAttribute("aria-label", `후기 사진 ${number} 크게 보기`);
-        control.addEventListener("click", () => showPhoto(review.photos, index));
-      } else {
-        control.href = index ? `${reviewUrl}#photo-${number}` : reviewUrl;
-        control.setAttribute("aria-label", `${restaurantName} 사진 ${number}에서 후기 보기`);
-        control.draggable = false;
-      }
+      const control = document.createElement("button");
+      control.type = "button";
+      control.setAttribute("aria-label", `${restaurantName} 후기 사진 ${index + 1} 크게 보기`);
+      control.addEventListener("click", () => showPhoto(review.photos, index));
       control.append(image);
       return control;
     });

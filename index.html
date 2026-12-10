@@ -22,11 +22,11 @@
   <link rel="preconnect" href="https://maps.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..900&amp;display=swap">
   <link rel="stylesheet" href="./maplibre-gl.css">
-  <link rel="stylesheet" href="./style.css?v=photo-upload">
+  <link rel="stylesheet" href="./style.css?v=photo-viewer">
   <script src="./kakao-maps.js" data-kakao-maps-key="9cca2c91d44d347af6a253d596c06b08" defer></script>
   <script src="./google-maps.js?v=map-search" data-google-maps-key="AIzaSyAsbT01iz8ZkPuL5cWgd87Yfi_LML6bKAY" data-google-map-id="b03e394f5cefa157fd13182b" defer></script>
   <script src="./profile-data.js?v=photo-100kb" defer></script>
-  <script src="./app.js?v=photo-upload-sample" defer></script>
+  <script src="./app.js?v=photo-viewer" defer></script>
   <script src="./maplibre-gl.js" defer></script>
   <script src="./banner-map.js?v=map-ready" defer></script>
 </head>
@@ -250,10 +250,9 @@
     </form>
   </dialog>
   <dialog id="photo-dialog" aria-labelledby="photo-title">
-    <div class="dialog-head">
-      <h2 id="photo-title">후기 사진</h2>
-      <button type="button" class="close" data-close="photo-dialog" aria-label="사진 닫기">×</button>
-    </div>
+    <h2 id="photo-title" class="sr-only">후기 사진</h2>
+    <button type="button" class="photo-viewer-button photo-viewer-close" data-close="photo-dialog" aria-label="사진 닫기">×</button>
+    <button type="button" class="photo-viewer-button photo-viewer-zoom" id="photo-zoom" aria-label="사진 확대">+</button>
     <div id="large-photos"></div>
   </dialog>
   <dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-description">
@@ -267,9 +266,8 @@
   <template id="photo-gallery-template">
     <div class="photo-gallery" role="group" aria-label="후기 사진 모음">
       <div class="photo-track"></div>
-      <button type="button" class="photo-navigation photo-previous" aria-label="이전 사진" hidden><span aria-hidden="true">‹</span></button>
-      <button type="button" class="photo-navigation photo-next" aria-label="다음 사진" hidden><span aria-hidden="true">›</span></button>
       <span class="photo-count" role="status"></span>
+      <div class="photo-dots" role="group" aria-label="사진 선택" hidden></div>
     </div>
   </template>
   <template id="review-template">
