@@ -129,6 +129,7 @@ button:disabled { cursor: progress; opacity: .65; }
 .profile-identity { gap: 11px; margin: 13px 0 16px; }
 .profile-identity strong { display: block; font-size: 1.12rem; overflow-wrap: anywhere; }
 .profile-identity-details { flex: 1; min-width: 0; }
+.profile-name-row { display: flex; align-items: center; gap: 7px; }
 .profile-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
 .profile-hearts-inline { display: inline-flex; align-items: center; gap: 4px; margin-inline-start: auto; padding-inline: 4px 8px; border-radius: 999px; background: var(--paper); font-size: .8rem; white-space: nowrap; }
 .profile-hearts-inline .profile-heart-count { font-size: inherit; font-variant-numeric: tabular-nums; }
