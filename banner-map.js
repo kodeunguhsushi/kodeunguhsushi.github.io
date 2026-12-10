@@ -116,7 +116,14 @@ function addMapRestaurantSearch() {
   let searchVersion = 0;
   let selectedPlace = null;
 
-  function selectPlace(place, query, focusAction = false) {
+  function markSelectedResult(search) {
+    const selectedIndex = search.places?.findIndex((place) => place.id === selectedPlace?.id);
+    search.querySelectorAll(":scope > gmp-place-item").forEach((card, index) => {
+      card.classList.toggle("is-selected", index === selectedIndex);
+    });
+  }
+
+  function selectPlace(search, place, query, focusAction = false) {
     if (!place?.id) return;
     const name = place.displayName?.trim() || query;
     selectedPlace = { id: place.id, name, location: place.location };
@@ -124,6 +131,7 @@ function addMapRestaurantSearch() {
     selectedAddress.textContent = place.formattedAddress || "";
     selectedAddress.hidden = !place.formattedAddress;
     selection.hidden = false;
+    markSelectedResult(search);
     searchPosition = place.location;
     updateSearchMarker();
     if (focusAction) writeReview.focus();
@@ -173,10 +181,11 @@ function addMapRestaurantSearch() {
           : "검색 결과가 없어요. 지역이나 상호명을 바꿔 검색해 보세요.";
         results.hidden = !count;
         if (count === 1) {
-          selectPlace(places[0], query);
+          selectPlace(search, places[0], query);
         } else if (count && form.contains(document.activeElement)) {
           results.focus();
         }
+        if (count !== 1) markSelectedResult(search);
       });
       search.addEventListener("gmp-error", () => {
         if (version !== searchVersion) return;
@@ -187,7 +196,7 @@ function addMapRestaurantSearch() {
       });
       search.addEventListener("gmp-select", ({ place }) => {
         if (version !== searchVersion) return;
-        selectPlace(place, query, true);
+        selectPlace(search, place, query, true);
       });
       results.hidden = false;
       results.append(search);
