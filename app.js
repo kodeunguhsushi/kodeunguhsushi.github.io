@@ -19,6 +19,8 @@ const presetReviewCategories = new Map([
 const noReviewCategory = "미분류";
 const defaultReviewCategory = "일식";
 const registerCategoryOption = "카테고리 등록";
+const maxReviewPhotos = 10;
+const maxReviewPhotoEncodedLength = 220_000;
 const baseProfileTemperature = 36.5;
 const heartsPerTemperatureLevel = 5;
 const temperaturePerLevel = 0.1;
@@ -98,13 +100,16 @@ const profileDialog = byId("profile-dialog");
 const profileForm = byId("profile-form");
 const profileNameInput = byId("profile-display-name");
 const profilePictureInput = byId("profile-picture");
+const profilePhotoCount = byId("profile-photo-count");
 const profilePreview = byId("profile-preview");
 const profileError = byId("profile-error");
 const photoInput = byId("review-images");
+const reviewPhotoCount = byId("review-photo-count");
 const reviewPhotoPreviews = byId("review-photo-previews");
 const announce = byId("announcement");
 const formatter = new Intl.DateTimeFormat("ko-KR", { dateStyle: "medium", timeZone: "Asia/Seoul" });
 let profilePreviewUrl = "";
+const pendingReviewPhotos = [];
 let restaurantSearchTimer;
 let restaurantSearchVersion = 0;
 let selectedReviewPlace = null;
@@ -960,7 +965,9 @@ function render() {
 function updateProfilePreview() {
   const profile = displayProfile(activeAccount);
   const name = profileNameInput.value.trim() || profile.name;
-  avatar(profilePreview, { ...profile, initial: Array.from(name)[0], photo: profilePreviewUrl || profile.photo }, "profile-preview");
+  const photo = profilePreviewUrl || profile.photo;
+  avatar(profilePreview, { ...profile, initial: Array.from(name)[0], photo }, "profile-preview");
+  profilePhotoCount.textContent = photo ? "1/1" : "0/1";
 }
 
 function clearProfilePreview() {
@@ -1046,11 +1053,38 @@ reviewDialog.addEventListener("close", () => {
   if (reviewDialog.open) return;
   editingReview = null;
   selectedReviewPlace = null;
+  clearPendingReviewPhotos();
+  reviewPhotoPreviews.replaceChildren();
   clearRestaurantResults();
 });
 
+function clearPendingReviewPhotos() {
+  for (const { preview } of pendingReviewPhotos.splice(0)) URL.revokeObjectURL(preview);
+}
+
+photoInput.addEventListener("change", () => {
+  const files = [...photoInput.files];
+  photoInput.value = "";
+  const error = byId("review-error");
+  const attachedCount = (editingReview?.photos.length || 0) + pendingReviewPhotos.length;
+  if (attachedCount + files.length > maxReviewPhotos) {
+    error.textContent = `후기 사진은 최대 ${maxReviewPhotos}장까지 첨부할 수 있어요.`;
+    return;
+  }
+  if (files.some((file) => !isSupportedPhoto(file))) {
+    error.textContent = "15MB 이하의 JPG, PNG, WebP 사진을 선택해 주세요.";
+    return;
+  }
+  error.textContent = "";
+  pendingReviewPhotos.push(...files.map((file) => ({ file, preview: URL.createObjectURL(file) })));
+  renderReviewPhotoPreviews();
+});
+
 function renderReviewPhotoPreviews() {
-  const photos = editingReview?.photos || [];
+  const savedPhotos = editingReview?.photos || [];
+  const photos = [...savedPhotos, ...pendingReviewPhotos.map(({ preview }) => preview)];
+  reviewPhotoCount.textContent = `${photos.length}/${maxReviewPhotos}`;
+  photoInput.disabled = photos.length >= maxReviewPhotos;
   reviewPhotoPreviews.hidden = photos.length === 0;
   reviewPhotoPreviews.replaceChildren(...photos.map((src, index) => {
     const item = document.createElement("li");
@@ -1058,12 +1092,17 @@ function renderReviewPhotoPreviews() {
     photo.src = src;
     photo.alt = `후기 사진 ${index + 1}`;
     const remove = document.createElement("button");
-    remove.className = "secondary";
     remove.type = "button";
-    remove.textContent = "빼기";
+    remove.textContent = "×";
     remove.setAttribute("aria-label", `후기 사진 ${index + 1} 빼기`);
     remove.addEventListener("click", () => {
-      editingReview.photos.splice(index, 1);
+      if (reviewSubmit.disabled) return;
+      if (index < savedPhotos.length) {
+        savedPhotos.splice(index, 1);
+      } else {
+        const [removed] = pendingReviewPhotos.splice(index - savedPhotos.length, 1);
+        URL.revokeObjectURL(removed.preview);
+      }
       renderReviewPhotoPreviews();
       const next = reviewPhotoPreviews.querySelectorAll("button")[index];
       (next || photoInput).focus();
@@ -1075,6 +1114,7 @@ function renderReviewPhotoPreviews() {
 
 function openReviewForm(review = null, place = null) {
   reviewForm.reset();
+  clearPendingReviewPhotos();
   showReviewCategoryOptions(review ? reviewCategoryName(review) : noReviewCategory);
   editingReview = review ? { review, photos: [...review.photos] } : null;
   selectedReviewPlace = null;
@@ -1206,7 +1246,7 @@ reviewForm.addEventListener("submit", async (event) => {
   const body = reviewBodyInput.value.trim();
   const category = normalizeReviewCategory(reviewCategoryInput.value);
   const rating = Number(ratingOptions.querySelector(":checked")?.value ?? 0);
-  const files = [...photoInput.files];
+  const files = pendingReviewPhotos.map(({ file }) => file);
   error.textContent = "";
   if (!restaurant || !body) {
     error.textContent = "음식점 이름과 후기를 입력해 주세요.";
@@ -1217,20 +1257,25 @@ reviewForm.addEventListener("submit", async (event) => {
     reviewCategoryInput.focus();
     return;
   }
-  if (keptPhotos.length + files.length > 3 || files.some((file) => !isSupportedPhoto(file))) {
-    error.textContent = "JPG, PNG, WebP 사진을 3장까지 선택해 주세요. 사진 한 장은 최대 15MB입니다.";
+  if (keptPhotos.length + files.length > maxReviewPhotos) {
+    error.textContent = `후기 사진은 최대 ${maxReviewPhotos}장까지 첨부할 수 있어요.`;
     return;
   }
 
   const author = activeAccount;
   reviewSubmit.disabled = true;
   reviewClose.disabled = true;
-  const photos = await Promise.all(files.map((file) => makePhoto(file))).catch(() => null);
-  reviewSubmit.disabled = false;
-  reviewClose.disabled = false;
-  if (!photos) {
+  photoInput.disabled = true;
+  const photos = [];
+  try {
+    for (const file of files) photos.push(await makePhoto(file, 1100, maxReviewPhotoEncodedLength));
+  } catch {
     error.textContent = "사진을 읽지 못했습니다. 다른 사진으로 다시 시도해 주세요.";
     return;
+  } finally {
+    reviewSubmit.disabled = false;
+    reviewClose.disabled = false;
+    photoInput.disabled = keptPhotos.length + files.length >= maxReviewPhotos;
   }
   const updates = {
     body,

@@ -2,6 +2,7 @@ const joinForm = document.querySelector("#join-form");
 const joinFields = document.querySelector("#join-fields");
 const joinName = document.querySelector("#join-name");
 const joinPhoto = document.querySelector("#join-photo");
+const joinPhotoCount = document.querySelector("#join-photo-count");
 const joinMonth = document.querySelector("#join-month");
 const joinDay = document.querySelector("#join-day");
 const joinPreview = document.querySelector("#join-preview");
@@ -29,6 +30,7 @@ function updateJoinPreview() {
   const initial = Array.from(joinName.value.trim())[0] || "";
   const photo = photoPreviewUrl || (initial ? "" : "./mackerel-sushi.png");
   avatar(joinPreview, { initial, photo }, "profile-preview");
+  joinPhotoCount.textContent = photoPreviewUrl ? "1/1" : "0/1";
 }
 
 joinMonth.addEventListener("change", updateDays);

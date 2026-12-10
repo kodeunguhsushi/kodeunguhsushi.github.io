@@ -52,18 +52,26 @@ function isSupportedPhoto(file) {
   return imageTypes.includes(file.type) && file.size <= maxImageBytes;
 }
 
-async function makePhoto(file, maxSize = 1100) {
+async function makePhoto(file, maxSize = 1100, maxEncodedLength = Infinity) {
   const bitmap = await createImageBitmap(file);
   try {
-    const scale = Math.min(1, maxSize / Math.max(bitmap.width, bitmap.height));
+    let scale = Math.min(1, maxSize / Math.max(bitmap.width, bitmap.height));
     const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
     const context = canvas.getContext("2d");
-    context.fillStyle = "#fff";
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL("image/jpeg", 0.78);
+    function encode() {
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      context.fillStyle = "#fff";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL("image/jpeg", 0.78);
+    }
+    let photo = encode();
+    while (photo.length > maxEncodedLength && Math.max(canvas.width, canvas.height) > 1) {
+      scale *= Math.min(0.85, Math.sqrt(maxEncodedLength / photo.length));
+      photo = encode();
+    }
+    return photo;
   } finally {
     bitmap.close();
   }

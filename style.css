@@ -190,10 +190,21 @@ h2 { font-size: clamp(1.35rem, 4vw, 1.7rem); line-height: 1.24; letter-spacing: 
 .review-owner-actions button { min-height: 40px; padding: 5px 12px; font-size: .82rem; }
 .review-delete:hover, .comment-delete:hover { color: #a02646; }
 .review-delete:hover { border-color: #f0c3cd; background: #fff3f5; }
-.review-photo-previews { display: flex; flex-wrap: wrap; gap: 8px; margin: 5px 0 8px; padding: 0; list-style: none; }
-.review-photo-previews li { display: grid; gap: 4px; }
-.review-photo-previews img { width: 80px; height: 64px; border-radius: 6px; object-fit: cover; }
-.review-photo-previews button { min-height: 32px; padding: 2px 6px; font-size: .78rem; }
+.photo-attachments { --photo-tile-size: 80px; display: flex; align-items: flex-start; flex-wrap: wrap; gap: 8px; margin: 5px 0 8px; }
+.photo-attachments > .avatar { align-self: center; }
+.photo-upload { position: relative; display: grid; flex: 0 0 var(--photo-tile-size); place-content: center; justify-items: center; gap: 4px; width: var(--photo-tile-size); height: var(--photo-tile-size); border: 1px solid var(--field); border-radius: 12px; background: var(--paper); color: var(--muted); }
+.photo-upload:hover { border-color: var(--accent); background: var(--accent-light); color: var(--accent-ink); }
+.photo-upload:focus-within { outline: 3px solid var(--accent); outline-offset: 3px; }
+.photo-upload:has(input:disabled) { opacity: .65; }
+.photo-upload input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
+.photo-upload input::file-selector-button { cursor: inherit; }
+.photo-upload input:disabled { cursor: default; }
+.photo-camera { width: 26px; height: 25px; background: currentColor; clip-path: path(evenodd, "M4 6H8L10 3H16L18 6H22A3 3 0 0 1 25 9V19A3 3 0 0 1 22 22H4A3 3 0 0 1 1 19V9A3 3 0 0 1 4 6Z M13 9A5 5 0 1 0 13 19A5 5 0 1 0 13 9Z"); }
+.photo-upload-count { font-size: .85rem; font-weight: 750; font-variant-numeric: tabular-nums; }
+.review-photo-previews { display: flex; flex: 1 1 var(--photo-tile-size); flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.review-photo-previews li { position: relative; width: var(--photo-tile-size); height: var(--photo-tile-size); }
+.review-photo-previews img { display: block; width: 100%; height: 100%; border-radius: 12px; object-fit: cover; }
+.review-photo-previews button { position: absolute; top: 2px; right: 2px; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: #192638e6; color: white; font-size: 1.18rem; line-height: 1; }
 .heart-icon, .comment-icon { display: block; flex: 0 0 24px; width: 24px; height: 24px; background: currentColor; transform: scale(.75); }
 .heart-icon { clip-path: path(evenodd, "M12 22 2.9 13.3A6.5 6.5 0 0 1 12 4.05a6.5 6.5 0 0 1 9.1 9.25L12 22Z M12 19.25l7.73-7.32a4.5 4.5 0 0 0-6.46-6.24L12 6.95l-1.27-1.26a4.5 4.5 0 0 0-6.46 6.24L12 19.25Z"); }
 :is(.review-like, .comment-like)[aria-pressed="true"] .heart-icon { background: #db3261; clip-path: path("M12 22 2.9 13.3A6.5 6.5 0 0 1 12 4.05a6.5 6.5 0 0 1 9.1 9.25L12 22Z"); }
@@ -296,9 +307,6 @@ dialog input, dialog textarea { margin-top: 4px; }
 .join-intro { margin: 8px 0 26px; color: var(--muted); }
 .join-fields, .join-birthday { min-width: 0; margin: 0; padding: 0; border: 0; }
 .join-fields { display: grid; gap: 20px; }
-.join-photo { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: center; gap: 14px; }
-.join-photo input { min-width: 0; padding: 0; border: 0; border-radius: 0; font-size: .875rem; }
-.join-photo input::file-selector-button { min-height: 38px; margin-right: 8px; padding: 0 9px; border: 1px solid var(--field); border-radius: 7px; background: var(--accent-light); color: var(--accent-ink); font: inherit; font-weight: 750; cursor: pointer; }
 .join-photo .muted { font-size: .8rem; }
 .join-card label, .join-birthday legend { margin-bottom: 4px; font-size: .9rem; font-weight: 750; }
 .join-birthday legend { padding: 0; }

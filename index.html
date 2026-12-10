@@ -22,11 +22,11 @@
   <link rel="preconnect" href="https://maps.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..900&amp;display=swap">
   <link rel="stylesheet" href="./maplibre-gl.css">
-  <link rel="stylesheet" href="./style.css?v=review-photo-gallery">
+  <link rel="stylesheet" href="./style.css?v=photo-upload">
   <script src="./kakao-maps.js" data-kakao-maps-key="9cca2c91d44d347af6a253d596c06b08" defer></script>
   <script src="./google-maps.js?v=map-search" data-google-maps-key="AIzaSyAsbT01iz8ZkPuL5cWgd87Yfi_LML6bKAY" data-google-map-id="b03e394f5cefa157fd13182b" defer></script>
-  <script src="./profile-data.js" defer></script>
-  <script src="./app.js?v=review-photo-gallery" defer></script>
+  <script src="./profile-data.js?v=photo-upload" defer></script>
+  <script src="./app.js?v=photo-upload" defer></script>
   <script src="./maplibre-gl.js" defer></script>
   <script src="./banner-map.js?v=map-ready" defer></script>
 </head>
@@ -173,11 +173,17 @@
         <h2 id="profile-edit-title">프로필 편집</h2>
         <button type="button" class="close" data-close="profile-dialog" aria-label="프로필 편집 닫기">×</button>
       </div>
-      <span class="avatar profile-preview" id="profile-preview" aria-hidden="true"></span>
       <label for="profile-display-name">닉네임</label>
       <input id="profile-display-name" name="name" maxlength="24" placeholder="후기에 표시할 닉네임" required>
-      <label for="profile-picture">프로필 사진 <span class="muted">선택</span></label>
-      <input type="file" id="profile-picture" accept="image/jpeg,image/png,image/webp">
+      <label for="profile-picture">프로필 사진</label>
+      <div class="photo-attachments">
+        <div class="photo-upload">
+          <span class="photo-camera" aria-hidden="true"></span>
+          <span class="photo-upload-count" id="profile-photo-count" aria-live="polite">0/1</span>
+          <input type="file" id="profile-picture" accept="image/jpeg,image/png,image/webp" aria-describedby="profile-photo-count">
+        </div>
+        <span class="avatar profile-preview" id="profile-preview" aria-hidden="true"></span>
+      </div>
       <p class="error" id="profile-error" role="alert"></p>
       <button class="primary" type="submit">프로필 저장</button>
     </form>
@@ -218,9 +224,15 @@
       </fieldset>
       <label for="review-body">후기</label>
       <textarea id="review-body" name="body" rows="4" maxlength="1200" placeholder="먹어 본 메뉴와 다시 가고 싶은 이유를 남겨 보세요." required></textarea>
-      <label for="review-images">사진 <span class="muted">선택 · 최대 3장</span></label>
-      <ul class="review-photo-previews" id="review-photo-previews" aria-label="등록된 후기 사진" hidden></ul>
-      <input type="file" id="review-images" accept="image/jpeg,image/png,image/webp" multiple>
+      <label for="review-images">후기 사진</label>
+      <div class="photo-attachments">
+        <div class="photo-upload">
+          <span class="photo-camera" aria-hidden="true"></span>
+          <span class="photo-upload-count" id="review-photo-count" aria-live="polite">0/10</span>
+          <input type="file" id="review-images" accept="image/jpeg,image/png,image/webp" aria-describedby="review-photo-count" multiple>
+        </div>
+        <ul class="review-photo-previews" id="review-photo-previews" aria-label="첨부한 후기 사진" hidden></ul>
+      </div>
       <p class="error" id="review-error" role="alert"></p>
       <button class="primary" type="submit">후기 올리기</button>
     </form>

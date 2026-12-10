@@ -10,9 +10,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..900&amp;display=swap">
-  <link rel="stylesheet" href="./style.css?v=blue-gray">
-  <script src="./profile-data.js" defer></script>
-  <script src="./join.js" defer></script>
+  <link rel="stylesheet" href="./style.css?v=photo-upload">
+  <script src="./profile-data.js?v=photo-upload" defer></script>
+  <script src="./join.js?v=photo-upload" defer></script>
 </head>
 <body>
   <header class="top">
@@ -29,12 +29,16 @@
         <fieldset class="join-fields" id="join-fields">
           <legend class="sr-only">프로필 정보</legend>
           <div class="join-photo">
-            <span class="avatar profile-preview" id="join-preview" aria-hidden="true"><img src="./mackerel-sushi.png" alt=""></span>
-            <div>
-              <label for="join-photo">프로필 사진 <span class="muted">선택</span></label>
-              <input type="file" id="join-photo" accept="image/jpeg,image/png,image/webp" aria-describedby="join-photo-hint">
-              <p class="muted" id="join-photo-hint">JPG, PNG, WebP · 최대 15MB</p>
+            <label for="join-photo">프로필 사진</label>
+            <div class="photo-attachments">
+              <div class="photo-upload">
+                <span class="photo-camera" aria-hidden="true"></span>
+                <span class="photo-upload-count" id="join-photo-count" aria-live="polite">0/1</span>
+                <input type="file" id="join-photo" accept="image/jpeg,image/png,image/webp" aria-describedby="join-photo-count join-photo-hint">
+              </div>
+              <span class="avatar profile-preview" id="join-preview" aria-hidden="true"><img src="./mackerel-sushi.png" alt=""></span>
             </div>
+            <p class="muted" id="join-photo-hint">JPG, PNG, WebP · 최대 15MB</p>
           </div>
           <div>
             <label for="join-name">닉네임</label>
