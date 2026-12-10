@@ -18,6 +18,8 @@
   <link rel="icon" type="image/png" href="./mackerel-sushi.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://maps.googleapis.com">
+  <link rel="preconnect" href="https://maps.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..900&amp;display=swap">
   <link rel="stylesheet" href="./maplibre-gl.css">
   <link rel="stylesheet" href="./style.css?v=review-card-border">
@@ -26,7 +28,7 @@
   <script src="./profile-data.js" defer></script>
   <script src="./app.js?v=search-to-review" defer></script>
   <script src="./maplibre-gl.js" defer></script>
-  <script src="./banner-map.js?v=search-review-button" defer></script>
+  <script src="./banner-map.js?v=map-ready" defer></script>
 </head>
 <body>
   <header class="top">
@@ -65,8 +67,9 @@
           </div>
           <div class="map-canvas">
             <div class="hero-map" id="banner-map" inert></div>
-            <a class="map-fallback" id="banner-map-fallback" href="https://www.google.com/maps/search/?api=1&amp;query=문래역" target="_blank" rel="noopener">구글맵에서 문래·영등포 보기</a>
+            <a class="map-fallback" id="banner-map-fallback" href="https://www.google.com/maps/search/?api=1&amp;query=문래역" target="_blank" rel="noopener" hidden>구글맵에서 문래·영등포 보기</a>
             <button type="button" id="locate-me" aria-label="내 위치 활성화" title="내 위치 활성화" hidden><span class="locate-icon" aria-hidden="true"></span></button>
+            <noscript><a class="map-fallback" href="https://www.google.com/maps/search/?api=1&amp;query=문래역" target="_blank" rel="noopener">구글맵에서 문래·영등포 보기</a></noscript>
           </div>
           <p class="map-category-status" id="map-category-status" role="status" hidden></p>
           <div class="map-location-feedback">

@@ -652,10 +652,11 @@ function startKakaoMap(maps) {
   });
 }
 
-function startOpenFreeMap() {
-  if (!window.maplibregl) return;
+async function startOpenFreeMap() {
+  if (!window.maplibregl) throw new Error("대체 지도를 불러오지 못했습니다.");
+  let bannerMap;
   try {
-    const bannerMap = new maplibregl.Map({
+    bannerMap = new maplibregl.Map({
       container: bannerMapContainer,
       style: "https://tiles.openfreemap.org/styles/positron",
       center: [bannerCenter.lng, bannerCenter.lat],
@@ -675,36 +676,57 @@ function startOpenFreeMap() {
     bannerMap.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
     bannerMap.addControl(new maplibregl.AttributionControl({ compact: true }), "top-left");
     bannerMap.getCanvas().setAttribute("aria-label", "문래·영등포 지도");
-    let marker;
-    bannerMap.once("style.load", () => {
-      addLocationButton({
-        showPosition(lat, lng) {
-          const position = [lng, lat];
-          if (!marker) {
-            marker = new maplibregl.Marker({ element: createLocationDot() }).setLngLat(position).addTo(bannerMap);
-          } else {
-            marker.setLngLat(position);
-          }
-          bannerMap.jumpTo({ center: position, zoom: Math.max(bannerMap.getZoom(), 15) });
-        },
-        onMapClick(handler) {
-          bannerMap.on("click", ({ lngLat }) => handler(lngLat.lat, lngLat.lng));
-        },
+    await new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error("대체 지도 타일을 불러오지 못했습니다.")), 9000);
+      bannerMap.once("load", () => {
+        clearTimeout(timeout);
+        resolve();
       });
-      revealMap("openfreemap");
     });
+    let marker;
+    addLocationButton({
+      showPosition(lat, lng) {
+        const position = [lng, lat];
+        if (!marker) {
+          marker = new maplibregl.Marker({ element: createLocationDot() }).setLngLat(position).addTo(bannerMap);
+        } else {
+          marker.setLngLat(position);
+        }
+        bannerMap.jumpTo({ center: position, zoom: Math.max(bannerMap.getZoom(), 15) });
+      },
+      onMapClick(handler) {
+        bannerMap.on("click", ({ lngLat }) => handler(lngLat.lat, lngLat.lng));
+      },
+    });
+    revealMap("openfreemap");
+  } catch (error) {
+    bannerMap?.remove();
+    throw error;
+  }
+}
+
+async function startBannerMap() {
+  try {
+    await startGoogleMap(await loadGoogleMaps());
+    return;
   } catch {
     bannerMapContainer.replaceChildren();
+  }
+  try {
+    await startKakaoMap(await loadKakaoMaps());
+    return;
+  } catch {
+    bannerMapContainer.replaceChildren();
+  }
+  try {
+    await startOpenFreeMap();
+  } catch {
+    bannerMapContainer.replaceChildren();
+    bannerMapFallback.hidden = false;
   }
 }
 
 if (!bannerMapContainer.closest(".hero").hidden) {
   addMapRestaurantSearch();
-  loadGoogleMaps().then(startGoogleMap).catch(() => {
-    bannerMapContainer.replaceChildren();
-    loadKakaoMaps().then(startKakaoMap).catch(() => {
-      bannerMapContainer.replaceChildren();
-      startOpenFreeMap();
-    });
-  });
+  startBannerMap();
 }
