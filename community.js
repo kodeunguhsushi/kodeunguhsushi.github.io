@@ -13,9 +13,23 @@ const communityDeadlineFormat = new Intl.DateTimeFormat("ko-KR", {
 let communityRefreshTimer;
 let nextCommunityDeadline = Infinity;
 let editingCommunityTopic = null;
+let editingCommunityComment = null;
+const communityCommentAttachments = [];
+
+function getSampleCommunityTopic(state) {
+  return { ...sampleCommunityTopic, ...state.communitySampleTopic };
+}
 
 function communityTopics(state) {
-  return [...(state.communityTopics || []), sampleCommunityTopic];
+  return [...(state.communityTopics || []), getSampleCommunityTopic(state)];
+}
+
+function isSampleTopic(topic) {
+  return topic.id === sampleCommunityTopic.id;
+}
+
+function canEditCommunityTopic(topic) {
+  return isSampleTopic(topic) ? canManageMembers() : topic.author === activeAccount;
 }
 
 function communityCommentAnchor(id) {
@@ -34,7 +48,7 @@ function focusLinkedCommunityComment() {
   comment.scrollIntoView({ block: "center" });
 }
 
-function renderCommunityComment(comment) {
+function renderCommunityComment(comment, topicId) {
   const item = byId("community-comment-template").content.firstElementChild.cloneNode(true);
   const profile = displayProfile(comment.author);
   item.id = communityCommentAnchor(comment.id);
@@ -58,6 +72,11 @@ function renderCommunityComment(comment) {
     button.append(thumbnail);
     return button;
   }));
+  if (comment.author === activeAccount) {
+    const edit = item.querySelector(".community-comment-edit");
+    edit.hidden = false;
+    edit.addEventListener("click", () => openCommunityComment(topicId, comment));
+  }
   return item;
 }
 
@@ -77,7 +96,7 @@ function renderCommunity(openTopicId) {
     if (deadline > now) {
       activeTopics.push(entry);
       nextCommunityDeadline = Math.min(nextCommunityDeadline, deadline);
-    } else if (topic === sampleCommunityTopic && topics.length === 1) {
+    } else if (isSampleTopic(topic) && topics.length === 1) {
       activeTopics.push(entry);
     } else {
       pastTopics.push(entry);
@@ -90,14 +109,14 @@ function renderCommunity(openTopicId) {
     card.id = "community-topic-" + topic.id;
     const profile = displayProfile(topic.author);
     avatar(card.querySelector(".avatar"), profile, "mini");
-    card.querySelector(".community-author").textContent = topic === sampleCommunityTopic ? "운영진" : profile.name;
+    card.querySelector(".community-author").textContent = isSampleTopic(topic) ? "운영진" : profile.name;
     card.querySelector("h3").textContent = topic.title;
     card.querySelector(".community-text").textContent = topic.body;
     renderDate(card.querySelector("time"), topic.date);
     const period = card.querySelector(".community-period");
     const isActive = deadline > now;
     period.toggleAttribute("data-active", isActive);
-    if (topic === sampleCommunityTopic) {
+    if (isSampleTopic(topic)) {
       period.textContent = "예시 발제";
     } else if (isActive) {
       const end = document.createElement("time");
@@ -114,9 +133,9 @@ function renderCommunity(openTopicId) {
       || (topic.id === firstActiveId && card.id !== previousLatestId);
     discussion.querySelector("summary").textContent = `댓글 ${comments.length.toLocaleString("ko-KR")}개`;
     discussion.querySelector(".community-empty").hidden = comments.length > 0;
-    discussion.querySelector(".community-comments").replaceChildren(...comments.map(renderCommunityComment));
+    discussion.querySelector(".community-comments").replaceChildren(...comments.map((comment) => renderCommunityComment(comment, topic.id)));
     card.querySelector(".community-reply").addEventListener("click", () => openCommunityComment(topic.id));
-    if (topic !== sampleCommunityTopic && topic.author === activeAccount) {
+    if (canEditCommunityTopic(topic)) {
       const edit = card.querySelector(".community-edit");
       edit.hidden = false;
       edit.addEventListener("click", () => openCommunityTopicForm(topic));
@@ -136,7 +155,7 @@ function renderCommunity(openTopicId) {
 }
 
 function openCommunityTopicForm(topic = null) {
-  if (topic && (topic === sampleCommunityTopic || topic.author !== activeAccount)) return;
+  if (topic && !canEditCommunityTopic(topic)) return;
   if (!activeAccount) {
     openAccountDialog({ createCommunityTopic: true });
     return;
@@ -157,20 +176,65 @@ function openCommunityTopicForm(topic = null) {
   name.focus();
 }
 
-function openCommunityComment(topicId) {
+function clearCommunityCommentAttachments() {
+  for (const { file, url } of communityCommentAttachments.splice(0)) {
+    if (file) URL.revokeObjectURL(url);
+  }
+}
+
+function renderCommunityCommentAttachments() {
+  const form = byId("community-comment-form");
+  const input = byId("community-comment-photos");
+  const previews = form.querySelector(".review-photo-previews");
+  byId("community-photo-count").textContent = `${communityCommentAttachments.length}/${maxReviewPhotos}`;
+  input.disabled = communityCommentAttachments.length >= maxReviewPhotos;
+  previews.hidden = communityCommentAttachments.length === 0;
+  previews.replaceChildren(...communityCommentAttachments.map(({ url }, index) => {
+    const item = document.createElement("li");
+    const image = document.createElement("img");
+    image.src = url;
+    image.alt = `첨부 사진 ${index + 1}`;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "×";
+    remove.setAttribute("aria-label", `첨부 사진 ${index + 1} 빼기`);
+    remove.addEventListener("click", () => {
+      const [attachment] = communityCommentAttachments.splice(index, 1);
+      if (attachment.file) URL.revokeObjectURL(attachment.url);
+      renderCommunityCommentAttachments();
+      (previews.children[index]?.querySelector("button") || input).focus();
+    });
+    item.append(image, remove);
+    return item;
+  }));
+}
+
+function openCommunityComment(topicId, comment = null) {
   const topic = communityTopics(saved).find(({ id }) => id === topicId);
-  if (!topic) return;
-  const card = byId("community-topic-" + topicId);
-  card.querySelector(".community-reply").focus();
+  if (!topic || (comment && comment.author !== activeAccount)) return;
+  if (!comment) byId("community-topic-" + topicId).querySelector(".community-reply").focus();
   if (!activeAccount) {
     openAccountDialog({ communityTopicId: topicId });
     return;
   }
   const form = byId("community-comment-form");
+  const dialog = byId("community-comment-dialog");
+  const heading = byId("community-comment-title");
+  const body = byId("community-comment-body");
+  editingCommunityComment = comment;
+  form.reset();
   form.dataset.topicId = topicId;
+  body.value = comment?.body || "";
+  heading.textContent = comment ? "댓글 수정" : "참여하기";
+  dialog.querySelector("[data-close]").setAttribute("aria-label", heading.textContent + " 창 닫기");
+  form.querySelector("[type=submit]").textContent = comment ? "수정 저장" : "댓글 올리기";
+  form.querySelector(".community-error").textContent = "";
   byId("community-comment-topic").textContent = topic.title;
-  byId("community-comment-dialog").showModal();
-  byId("community-comment-body").focus();
+  clearCommunityCommentAttachments();
+  for (const url of comment?.photos || []) communityCommentAttachments.push({ url });
+  renderCommunityCommentAttachments();
+  dialog.showModal();
+  body.focus();
 }
 
 function setupCommunity() {
@@ -203,11 +267,13 @@ function setupCommunity() {
           const topic = { id: topicId, author, title, body, date: new Date().toISOString() };
           return { ...state, communityTopics: [topic, ...topics] };
         }
-        const current = topics.find(({ id }) => id === topicId);
-        if (!current || current.author !== author || current.title !== previous.title || current.body !== previous.body) {
+        const sample = isSampleTopic(previous);
+        const current = sample ? getSampleCommunityTopic(state) : topics.find(({ id }) => id === topicId);
+        if (!current || !canEditCommunityTopic(current) || current.title !== previous.title || current.body !== previous.body) {
           staleTopic = true;
           throw new Error("Topic changed");
         }
+        if (sample) return { ...state, communitySampleTopic: { title, body } };
         return {
           ...state,
           communityTopics: topics.map((topic) => topic === current ? { ...topic, title, body } : topic),
@@ -229,35 +295,10 @@ function setupCommunity() {
   const form = byId("community-comment-form");
   const bodyField = byId("community-comment-body");
   const input = byId("community-comment-photos");
-  const count = byId("community-photo-count");
   const previews = form.querySelector(".review-photo-previews");
   const submit = form.querySelector("[type=submit]");
   const close = dialog.querySelector("[data-close]");
   const error = form.querySelector(".community-error");
-  const attachments = [];
-
-  function renderAttachments() {
-    count.textContent = `${attachments.length}/${maxReviewPhotos}`;
-    input.disabled = attachments.length >= maxReviewPhotos;
-    previews.hidden = attachments.length === 0;
-    previews.replaceChildren(...attachments.map(({ url }, index) => {
-      const item = document.createElement("li");
-      const image = document.createElement("img");
-      image.src = url;
-      image.alt = `첨부 사진 ${index + 1}`;
-      const remove = document.createElement("button");
-      remove.type = "button";
-      remove.textContent = "×";
-      remove.setAttribute("aria-label", `첨부 사진 ${index + 1} 빼기`);
-      remove.addEventListener("click", () => {
-        URL.revokeObjectURL(attachments.splice(index, 1)[0].url);
-        renderAttachments();
-        (previews.children[index]?.querySelector("button") || input).focus();
-      });
-      item.append(image, remove);
-      return item;
-    }));
-  }
 
   input.addEventListener("change", () => {
     const files = [...input.files];
@@ -267,21 +308,22 @@ function setupCommunity() {
       error.textContent = unsupportedPhotoMessage;
       return;
     }
-    if (files.length + attachments.length > maxReviewPhotos) {
+    if (files.length + communityCommentAttachments.length > maxReviewPhotos) {
       error.textContent = `사진은 최대 ${maxReviewPhotos}장까지 첨부할 수 있어요.`;
       return;
     }
-    for (const file of files) attachments.push({ file, url: URL.createObjectURL(file) });
-    renderAttachments();
+    for (const file of files) communityCommentAttachments.push({ file, url: URL.createObjectURL(file) });
+    renderCommunityCommentAttachments();
     if (input.disabled) submit.focus();
   });
 
   dialog.addEventListener("close", () => {
     if (dialog.open) return;
-    for (const { url } of attachments.splice(0)) URL.revokeObjectURL(url);
+    clearCommunityCommentAttachments();
+    editingCommunityComment = null;
     form.reset();
     error.textContent = "";
-    renderAttachments();
+    renderCommunityCommentAttachments();
   });
   dialog.addEventListener("cancel", (event) => {
     if (submit.disabled) event.preventDefault();
@@ -292,50 +334,63 @@ function setupCommunity() {
     const author = activeAccount;
     const topicId = form.dataset.topicId;
     const body = bodyField.value.trim();
-    if (!body && !attachments.length) {
+    const previous = editingCommunityComment;
+    if (!body && !communityCommentAttachments.length) {
       error.textContent = "댓글을 입력하거나 사진을 첨부해 주세요.";
       return;
     }
     error.textContent = "";
     close.disabled = submit.disabled = true;
     bodyField.readOnly = input.disabled = previews.inert = true;
-    submit.textContent = "올리는 중";
+    submit.textContent = previous ? "저장하는 중" : "올리는 중";
     const photos = [];
     let comment;
+    let staleComment = false;
     try {
-      for (const { file } of attachments) photos.push(await makePhoto(file));
-      comment = { id: crypto.randomUUID(), author, date: new Date().toISOString(), body, photos };
+      for (const { file, url } of communityCommentAttachments) photos.push(file ? await makePhoto(file) : url);
+      comment = previous ? { ...previous, body, photos } : { id: crypto.randomUUID(), author, date: new Date().toISOString(), body, photos };
       saveChanges((state) => {
         const topic = communityTopics(state).find(({ id }) => id === topicId);
         if (!topic) throw new Error("Topic no longer exists");
+        const comments = state.communityComments?.[topicId] || [];
+        if (previous) {
+          const current = comments.find(({ id }) => id === previous.id);
+          if (!current || current.author !== author || JSON.stringify(current) !== JSON.stringify(previous)) {
+            staleComment = true;
+            throw new Error("Comment changed");
+          }
+        }
+        const nextComments = previous ? comments.map((entry) => entry.id === previous.id ? comment : entry) : [...comments, comment];
         const updated = {
           ...state,
           communityComments: {
             ...state.communityComments,
-            [topicId]: [...(state.communityComments?.[topicId] || []), comment],
+            [topicId]: nextComments,
           },
         };
+        if (previous) return updated;
         return recordThreadNotification(updated, {
           recipient: topic.author, actor: comment.author, source: "community", kind: "comment",
           threadId: topicId, commentId: comment.id, date: comment.date,
         });
       });
     } catch {
-      error.textContent = comment
-        ? "댓글을 저장하지 못했어요. 사진 수를 줄이거나 다시 시도해 주세요."
-        : "사진을 읽지 못했어요. 다른 사진으로 다시 시도해 주세요.";
+      if (staleComment) error.textContent = "댓글이 변경됐어요. 수정 창을 닫고 다시 열어 주세요.";
+      else if (comment) error.textContent = "댓글을 저장하지 못했어요. 사진 수를 줄이거나 다시 시도해 주세요.";
+      else error.textContent = "사진을 읽지 못했어요. 다른 사진으로 다시 시도해 주세요.";
       return;
     } finally {
       close.disabled = submit.disabled = false;
       bodyField.readOnly = previews.inert = false;
-      input.disabled = attachments.length >= maxReviewPhotos;
-      submit.textContent = "댓글 올리기";
+      input.disabled = communityCommentAttachments.length >= maxReviewPhotos;
+      submit.textContent = previous ? "수정 저장" : "댓글 올리기";
     }
     dialog.close();
     renderCommunity(topicId);
-    byId(communityCommentAnchor(comment.id)).focus();
-    announce.textContent = "댓글을 올렸어요.";
+    const item = byId(communityCommentAnchor(comment.id));
+    (previous ? item.querySelector(".community-comment-edit") : item).focus();
+    announce.textContent = previous ? "댓글을 수정했어요." : "댓글을 올렸어요.";
   });
 
-  renderAttachments();
+  renderCommunityCommentAttachments();
 }

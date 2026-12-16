@@ -22,13 +22,13 @@
   <link rel="preconnect" href="https://maps.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..900&amp;display=swap">
   <link rel="stylesheet" href="./maplibre-gl.css">
-  <link rel="stylesheet" href="./style.css?v=community-topic-edit">
+  <link rel="stylesheet" href="./style.css?v=community-edit-controls">
   <script src="./kakao-maps.js" data-kakao-maps-key="9cca2c91d44d347af6a253d596c06b08" defer></script>
   <script src="./google-maps.js?v=map-search" data-google-maps-key="AIzaSyAsbT01iz8ZkPuL5cWgd87Yfi_LML6bKAY" data-google-map-id="b03e394f5cefa157fd13182b" defer></script>
   <script src="./profile-data.js?v=photo-100kb" defer></script>
-  <script src="./community.js?v=community-topic-edit" defer></script>
+  <script src="./community.js?v=community-edit-controls" defer></script>
   <script src="./notifications.js?v=notification-feed" defer></script>
-  <script src="./app.js?v=heart-people" defer></script>
+  <script src="./app.js?v=community-edit-controls" defer></script>
   <script src="./maplibre-gl.js" defer></script>
   <script src="./banner-map.js?v=mobile-layout" defer></script>
 </head>
@@ -374,7 +374,7 @@
   <dialog id="community-comment-dialog" aria-labelledby="community-comment-title">
     <div class="dialog-head">
       <h2 id="community-comment-title">참여하기</h2>
-      <button type="button" class="close" data-close="community-comment-dialog" aria-label="댓글 창 닫기">×</button>
+      <button type="button" class="close" data-close="community-comment-dialog" aria-label="참여하기 창 닫기">×</button>
     </div>
     <form id="community-comment-form">
       <p class="muted" id="community-comment-topic"></p>
@@ -449,6 +449,7 @@
       </div>
       <p class="community-text"></p>
       <div class="community-comment-photos" hidden></div>
+      <button type="button" class="comment-reply community-comment-edit" hidden>수정하기</button>
     </li>
   </template>
   <template id="my-comment-template">

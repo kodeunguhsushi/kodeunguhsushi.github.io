@@ -1251,6 +1251,7 @@ async function identifyDemoManager(account) {
   if (activeAccount !== account) return;
   byId("manage-link").hidden = false;
   if (isManagementPage) renderMemberManagement();
+  if (isCommunityPage) renderCommunity();
 }
 
 function approveMember(account) {
