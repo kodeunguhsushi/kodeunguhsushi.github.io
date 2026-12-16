@@ -22,11 +22,12 @@
   <link rel="preconnect" href="https://maps.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..900&amp;display=swap">
   <link rel="stylesheet" href="./maplibre-gl.css">
-  <link rel="stylesheet" href="./style.css?v=bottom-navigation">
+  <link rel="stylesheet" href="./style.css?v=community-topics">
   <script src="./kakao-maps.js" data-kakao-maps-key="9cca2c91d44d347af6a253d596c06b08" defer></script>
   <script src="./google-maps.js?v=map-search" data-google-maps-key="AIzaSyAsbT01iz8ZkPuL5cWgd87Yfi_LML6bKAY" data-google-map-id="b03e394f5cefa157fd13182b" defer></script>
   <script src="./profile-data.js?v=photo-100kb" defer></script>
-  <script src="./app.js?v=bottom-navigation" defer></script>
+  <script src="./community.js?v=community-topics" defer></script>
+  <script src="./app.js?v=community-topics" defer></script>
   <script src="./maplibre-gl.js" defer></script>
   <script src="./banner-map.js?v=map-review-stars" defer></script>
 </head>
@@ -128,7 +129,7 @@
     </section>
     <div class="frame review-area" id="review-area">
       <a class="review-page-back" id="review-page-back" href="./#reviews-title" hidden>← 전체 후기</a>
-      <p class="sample-note">체험용 예시입니다. 후기, 사진, 하트와 댓글은 이 브라우저에만 저장됩니다.</p>
+      <p class="sample-note" id="review-sample-note">체험용 예시입니다. 후기, 사진, 하트와 댓글은 이 브라우저에만 저장됩니다.</p>
       <section class="author-profile" id="author-profile" aria-labelledby="author-profile-name" hidden>
         <div class="profile-identity">
           <span class="avatar" aria-hidden="true"></span>
@@ -163,6 +164,17 @@
         </div>
         <p class="empty" id="empty" hidden>첫 후기를 남겨 보세요.</p>
         <div id="review-list"></div>
+      </section>
+      <section id="community" aria-labelledby="community-title" hidden>
+        <div class="section-head">
+          <div>
+            <h2 id="community-title">커뮤니티</h2>
+            <p class="muted">운영진이 올린 주제에 글과 사진으로 답해 보세요.</p>
+          </div>
+          <button class="primary" type="button" id="new-community-topic" hidden>주제 등록</button>
+        </div>
+        <div id="community-topics"></div>
+        <p class="sample-note community-sample-note">체험용입니다. 새 주제와 댓글은 이 브라우저에 저장됩니다.</p>
       </section>
       <p id="announcement" class="sr-only" role="status"></p>
     </div>
@@ -311,6 +323,41 @@
     <button type="button" class="photo-viewer-button photo-viewer-zoom" id="photo-zoom" aria-label="사진 확대">+</button>
     <div id="large-photos"></div>
   </dialog>
+  <dialog id="community-topic-dialog" aria-labelledby="community-topic-title">
+    <div class="dialog-head">
+      <h2 id="community-topic-title">주제 등록</h2>
+      <button type="button" class="close" data-close="community-topic-dialog" aria-label="주제 등록 닫기">×</button>
+    </div>
+    <form id="community-topic-form">
+      <label for="community-topic-name">제목</label>
+      <input id="community-topic-name" name="title" placeholder="예: 치킨을 추천해 주세요" maxlength="80" required>
+      <label for="community-topic-body">설명</label>
+      <textarea id="community-topic-body" name="body" rows="3" maxlength="600" required></textarea>
+      <p class="community-error" role="alert"></p>
+      <div class="community-form-actions"><button class="primary" type="submit">주제 올리기</button></div>
+    </form>
+  </dialog>
+  <dialog id="community-comment-dialog" aria-labelledby="community-comment-title">
+    <div class="dialog-head">
+      <h2 id="community-comment-title">댓글 쓰기</h2>
+      <button type="button" class="close" data-close="community-comment-dialog" aria-label="댓글 창 닫기">×</button>
+    </div>
+    <form id="community-comment-form">
+      <p class="muted" id="community-comment-topic"></p>
+      <label for="community-comment-body">댓글</label>
+      <textarea id="community-comment-body" placeholder="추천하는 가게와 메뉴를 알려 주세요." rows="3" maxlength="1200"></textarea>
+      <div class="photo-attachments">
+        <div class="photo-upload">
+          <span class="photo-camera" aria-hidden="true"></span>
+          <span class="photo-upload-count" id="community-photo-count" aria-live="polite"></span>
+          <input type="file" id="community-comment-photos" accept="image/jpeg,image/png,image/webp" aria-label="댓글 사진 첨부" aria-describedby="community-photo-count" multiple>
+        </div>
+        <ul class="review-photo-previews" aria-label="첨부한 댓글 사진" hidden></ul>
+      </div>
+      <p class="community-error" role="alert"></p>
+      <div class="community-form-actions"><button class="primary" type="submit">댓글 올리기</button></div>
+    </form>
+  </dialog>
   <dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-description">
     <div class="dialog-head"><h2 id="delete-title"></h2></div>
     <p id="delete-description"></p>
@@ -325,6 +372,36 @@
       <span class="photo-count" role="status"></span>
       <div class="photo-dots" role="group" aria-label="사진 선택" hidden></div>
     </div>
+  </template>
+  <template id="community-topic-template">
+    <article class="community-card">
+      <header class="community-card-header">
+        <div class="community-meta muted">
+          <span class="community-manager">운영진</span>
+          <span class="community-author"></span>
+          <time></time>
+        </div>
+        <h3 tabindex="-1"></h3>
+        <p class="community-text"></p>
+      </header>
+      <details class="community-discussion">
+        <summary></summary>
+        <ol class="community-comments" aria-label="댓글 목록"></ol>
+        <p class="community-empty muted">첫 댓글을 남겨 보세요.</p>
+      </details>
+      <button type="button" class="secondary community-reply">댓글 쓰기</button>
+    </article>
+  </template>
+  <template id="community-comment-template">
+    <li class="community-comment" tabindex="-1">
+      <div class="byline">
+        <span class="avatar" aria-hidden="true"></span>
+        <strong></strong>
+        <time class="muted date"></time>
+      </div>
+      <p class="community-text"></p>
+      <div class="community-comment-photos" hidden></div>
+    </li>
   </template>
   <template id="review-template">
     <article class="review">

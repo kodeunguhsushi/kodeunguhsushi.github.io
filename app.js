@@ -755,8 +755,10 @@ function bindPhotoGestures(track, moveBy, zoom) {
   }
 }
 
-function showPhoto(photos, index) {
+function showPhoto(photos, index, label = "후기 사진") {
   const { gallery, goTo } = createPhotoGallery(photos);
+  byId("photo-title").textContent = label;
+  gallery.setAttribute("aria-label", label + " 모음");
   byId("large-photos").replaceChildren(gallery);
   photoDialog.showModal();
   goTo(index);
@@ -1123,6 +1125,7 @@ async function identifyDemoManager(account) {
   if (activeAccount !== account) return;
   byId("manage-link").hidden = false;
   if (isManagementPage) renderMemberManagement();
+  if (isCommunityPage) byId("new-community-topic").hidden = false;
 }
 
 function approveMember(account) {
@@ -1254,8 +1257,7 @@ function render() {
     return;
   }
   if (isCommunityPage) {
-    const discussions = allReviews.filter((review) => reviewComments(saved, review.id).some((comment) => !comment.deleted));
-    renderReviewList(discussions, "아직 댓글이 달린 후기가 없어요.");
+    renderCommunity();
     return;
   }
   const showAll = !signedIn || reviewView === "all";
@@ -1514,6 +1516,10 @@ function selectAccount(account) {
     openAccountDialog();
     return;
   }
+  if (account && request?.communityTopicId) {
+    openCommunityComment(request.communityTopicId);
+    return;
+  }
   const target = account && request && byId(`review-${request.reviewId}`)?.querySelector(request.target);
   (target || accountTrigger).focus();
 }
@@ -1554,8 +1560,9 @@ byId("profile-my-reviews").addEventListener("click", (event) => {
 window.addEventListener("storage", ({ key }) => {
   if (key !== storageKey) return;
   const state = readSaved();
-  if (isManagementPage || (accountDialog.open && !activeAccount)) saved = state;
+  if (isManagementPage || isCommunityPage || (accountDialog.open && !activeAccount)) saved = state;
   if (isManagementPage) renderMemberManagement();
+  if (isCommunityPage) renderCommunity();
   if (accountDialog.open && !activeAccount) renderLoginOptions();
   if (accountDialog.open && activeAccount) renderProfileStats(accountProfile, state, activeAccount);
   if (!authorProfile.hidden) renderProfileStats(authorProfile, state, reviewAuthorId);
@@ -1686,9 +1693,12 @@ if (isManagementPage) {
 if (isManagementPage || isAuthorPage || isCommunityPage) byId("bottom-feed").removeAttribute("aria-current");
 if (isCommunityPage) {
   byId("site-hero").hidden = true;
+  byId("review-sample-note").hidden = true;
+  byId("reviews").hidden = true;
+  byId("community").hidden = false;
   byId("bottom-community").setAttribute("aria-current", "page");
-  byId("reviews-title").textContent = "커뮤니티";
   document.title = "커뮤니티 · 고등어봉초밥";
+  setupCommunity();
 }
 if (isReviewPage || isAuthorPage) {
   byId("site-hero").hidden = true;
