@@ -22,12 +22,12 @@
   <link rel="preconnect" href="https://maps.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..900&amp;display=swap">
   <link rel="stylesheet" href="./maplibre-gl.css">
-  <link rel="stylesheet" href="./style.css?v=notifications">
+  <link rel="stylesheet" href="./style.css?v=notification-feed">
   <script src="./kakao-maps.js" data-kakao-maps-key="9cca2c91d44d347af6a253d596c06b08" defer></script>
   <script src="./google-maps.js?v=map-search" data-google-maps-key="AIzaSyAsbT01iz8ZkPuL5cWgd87Yfi_LML6bKAY" data-google-map-id="b03e394f5cefa157fd13182b" defer></script>
   <script src="./profile-data.js?v=photo-100kb" defer></script>
   <script src="./community.js?v=notifications" defer></script>
-  <script src="./notifications.js?v=notifications" defer></script>
+  <script src="./notifications.js?v=notification-feed" defer></script>
   <script src="./app.js?v=notifications" defer></script>
   <script src="./maplibre-gl.js" defer></script>
   <script src="./banner-map.js?v=mobile-layout" defer></script>
@@ -454,16 +454,18 @@
   <template id="notification-template">
     <li class="notification-item">
       <a class="notification-card">
-        <span class="notification-icon" aria-hidden="true"></span>
+        <span class="notification-avatars" aria-hidden="true"></span>
         <span class="notification-content">
-          <span class="notification-meta">
-            <strong class="notification-actor"></strong>
-            <span class="notification-action"></span>
+          <span class="notification-message">
+            <strong class="notification-actor"></strong><span class="notification-action"></span>
           </span>
+          <span class="notification-preview"></span>
+          <time class="muted"></time>
           <span class="notification-subject"></span>
-          <span class="notification-preview muted"></span>
         </span>
-        <time class="muted"></time>
+        <span class="notification-thumbnail" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="16" rx="3"/><path d="M9 9h6M9 12h6M9 15h4"/></svg>
+        </span>
       </a>
     </li>
   </template>

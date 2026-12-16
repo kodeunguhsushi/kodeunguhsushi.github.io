@@ -385,10 +385,11 @@ html:has(> .has-bottom-nav) {
 .notification-item + .notification-item { border-top: 1px solid var(--rule); }
 .notification-card {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 8px;
-  padding: 12px;
+  grid-template-columns: 50px minmax(0, 1fr) 46px;
+  align-items: center;
+  gap: 10px;
+  min-height: 78px;
+  padding: 10px;
   color: var(--ink);
   text-decoration: none;
 }
@@ -396,13 +397,37 @@ html:has(> .has-bottom-nav) {
 .notification-item:last-child .notification-card { border-end-start-radius: 14px; border-end-end-radius: 14px; }
 .notification-card:hover, .notification-item[data-unread] .notification-card { background: var(--accent-light); }
 .notification-card:focus-visible { outline-offset: -3px; }
-.notification-icon { margin-top: 3px; background: currentColor; color: var(--accent-ink); width: 17px; height: 17px; }
-.notification-icon.heart-icon { color: #b82b51; }
-.notification-content, .notification-subject { display: block; overflow-wrap: anywhere; }
-.notification-meta { font-size: .86rem; }
-.notification-subject { margin-top: 2px; font-size: .93rem; font-weight: 750; }
-.notification-preview { display: -webkit-box; margin-top: 2px; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.notification-card time { font-size: .72rem; white-space: nowrap; }
+.notification-avatars { position: relative; display: grid; place-items: center; height: 50px; }
+.notification-avatars .avatar { width: 42px; height: 42px; outline: 1px solid var(--rule); }
+.notification-avatars:has(.avatar + .avatar) .avatar { position: absolute; inset: 0 auto auto 0; width: 33px; height: 33px; }
+.notification-avatars:has(.avatar + .avatar) .avatar + .avatar {
+  inset: auto 0 0 auto;
+  box-shadow: 0 0 0 2px var(--panel);
+}
+.notification-content { min-width: 0; font-size: .875rem; line-height: 1.45; overflow-wrap: anywhere; }
+.notification-actor { font-weight: 850; }
+.notification-preview {
+  display: -webkit-box;
+  overflow: hidden;
+  white-space: pre-wrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.notification-card time { display: block; margin-top: 2px; font-size: .76rem; }
+.notification-subject { display: block; margin-top: 2px; color: var(--muted); font-size: .75rem; }
+.notification-thumbnail {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 56px;
+  border: 1px solid var(--rule);
+  border-radius: 9px;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--muted);
+}
+.notification-thumbnail img { width: 100%; height: 100%; object-fit: cover; }
+.notification-thumbnail svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
 #community .section-head { align-items: flex-start; }
 #community .section-head .muted { margin-top: 6px; }
 #community-active-topics, #community-past-topics { display: grid; gap: 16px; }

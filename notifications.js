@@ -1,3 +1,5 @@
+const notificationRelativeTime = new Intl.RelativeTimeFormat("ko-KR");
+
 function recordThreadNotification(state, event, removed = false) {
   const { recipient, actor, threadId, kind, source } = event;
   if (!recipient || recipient === actor) return state;
@@ -32,18 +34,53 @@ function notificationEntries(state) {
         title: topic.title,
         url: communityCommentUrl(commentId),
         preview: comment.body || (comment.photos?.length ? `사진 ${comment.photos.length}장` : ""),
+        thumbnail: comment.photos?.[0],
       }];
     }
     const review = reviews.get(threadId);
     if (!review || review.author !== activeAccount) return [];
     const title = reviewRestaurantName(review);
+    const thumbnail = review.photos?.[0];
     if (kind === "heart") {
-      return reviewLikes(state, threadId).includes(actor) ? [{ ...record, title, url: reviewPageUrl(threadId) }] : [];
+      return reviewLikes(state, threadId).includes(actor) ? [{ ...record, title, thumbnail, url: reviewPageUrl(threadId) }] : [];
     }
     const comment = savedReviewComments(state, threadId).find(({ id }) => id === commentId);
     if (!comment || comment.deleted) return [];
-    return [{ ...record, title, url: reviewCommentUrl(threadId, commentId), preview: comment.text }];
+    return [{ ...record, title, thumbnail, url: reviewCommentUrl(threadId, commentId), preview: comment.text }];
   });
+}
+
+function groupNotificationEntries(entries) {
+  const rows = [];
+  const hearts = new Map();
+  for (const entry of entries) {
+    const key = entry.kind === "heart" ? entry.threadId : null;
+    const matching = hearts.get(key);
+    if (matching) {
+      matching.push(entry);
+    } else {
+      const row = [entry];
+      rows.push(row);
+      if (key !== null) hearts.set(key, row);
+    }
+  }
+  return rows;
+}
+
+function renderNotificationTime(element, date, now) {
+  renderDate(element, date);
+  if (element.hidden) return;
+  element.title = element.textContent;
+  const minutes = Math.max(0, Math.floor((now - Date.parse(date)) / 60000));
+  if (!minutes) {
+    element.textContent = "방금";
+  } else if (minutes < 60) {
+    element.textContent = notificationRelativeTime.format(-minutes, "minute");
+  } else if (minutes < 1440) {
+    element.textContent = notificationRelativeTime.format(-Math.floor(minutes / 60), "hour");
+  } else if (minutes < 10080) {
+    element.textContent = notificationRelativeTime.format(-Math.floor(minutes / 1440), "day");
+  }
 }
 
 function renderNotificationBadge(entries) {
@@ -54,13 +91,13 @@ function renderNotificationBadge(entries) {
   byId("bottom-notifications").setAttribute("aria-label", count ? `알림, 읽지 않은 알림 ${count}개` : "알림");
 }
 
-function readActivityNotification(id, item) {
+function readActivityNotifications(ids, item) {
   const account = activeAccount;
   if (!account) return;
   try {
     saved = updateSaved((state) => {
       const entries = state.activityNotifications?.[account] || [];
-      const updated = entries.map((entry) => entry.id === id ? { ...entry, read: true } : entry);
+      const updated = entries.map((entry) => ids.has(entry.id) ? { ...entry, read: true } : entry);
       return { ...state, activityNotifications: { ...state.activityNotifications, [account]: updated } };
     });
   } catch {
@@ -77,22 +114,49 @@ function renderNotificationActivity(state) {
   if (!isNotificationsPage) return;
   byId("notifications-sign-in").hidden = Boolean(activeAccount);
   byId("notifications-empty").hidden = !activeAccount || entries.length > 0;
-  byId("notification-list").replaceChildren(...entries.map((entry) => {
+  const now = Date.now();
+  byId("notification-list").replaceChildren(...groupNotificationEntries(entries).map((group) => {
+    const [entry] = group;
     const item = byId("notification-template").content.firstElementChild.cloneNode(true);
     const link = item.querySelector("a");
     link.href = entry.url;
-    if (!entry.read) {
+    const unread = new Set(group.filter(({ read }) => !read).map(({ id }) => id));
+    if (unread.size) {
       item.setAttribute("data-unread", "");
-      link.addEventListener("click", () => readActivityNotification(entry.id, item), { once: true });
+      link.addEventListener("click", () => readActivityNotifications(unread, item));
     }
-    item.querySelector(".notification-icon").classList.add(entry.kind === "heart" ? "heart-icon" : "comment-icon");
-    item.querySelector(".notification-actor").textContent = displayProfile(entry.actor).name + "님이";
-    item.querySelector(".notification-action").textContent = entry.kind === "heart" ? " 하트를 눌렀어요" : " 댓글을 남겼어요";
+    const profiles = group.slice(0, 2).map(({ actor }) => displayProfile(actor));
+    const names = profiles.map(({ name }) => name + "님").join(", ");
+    const remaining = group.length - profiles.length;
+    item.querySelector(".notification-actor").textContent = remaining ? `${names} 외 ${remaining}명` : names;
+    item.querySelector(".notification-action").textContent = entry.kind === "heart"
+      ? "이 후기에 하트를 눌렀어요."
+      : "이 댓글을 남겼어요.";
+    const avatars = item.querySelector(".notification-avatars");
+    for (const profile of profiles) {
+      const portrait = document.createElement("span");
+      avatar(portrait, profile);
+      avatars.append(portrait);
+    }
     item.querySelector(".notification-subject").textContent = entry.title;
     const preview = item.querySelector(".notification-preview");
     preview.textContent = entry.preview || "";
     preview.hidden = !entry.preview;
-    renderDate(item.querySelector("time"), entry.date);
+    if (entry.thumbnail) {
+      const thumbnail = item.querySelector(".notification-thumbnail");
+      const placeholder = thumbnail.firstElementChild;
+      const image = document.createElement("img");
+      image.alt = "";
+      image.loading = "lazy";
+      image.addEventListener("error", () => {
+        image.remove();
+        placeholder.removeAttribute("hidden");
+      }, { once: true });
+      image.src = entry.thumbnail;
+      placeholder.setAttribute("hidden", "");
+      thumbnail.append(image);
+    }
+    renderNotificationTime(item.querySelector("time"), entry.date, now);
     return item;
   }));
 }
