@@ -12,6 +12,7 @@ const communityDeadlineFormat = new Intl.DateTimeFormat("ko-KR", {
 });
 let communityRefreshTimer;
 let nextCommunityDeadline = Infinity;
+let editingCommunityTopic = null;
 
 function communityTopics(state) {
   return [...(state.communityTopics || []), sampleCommunityTopic];
@@ -115,6 +116,11 @@ function renderCommunity(openTopicId) {
     discussion.querySelector(".community-empty").hidden = comments.length > 0;
     discussion.querySelector(".community-comments").replaceChildren(...comments.map(renderCommunityComment));
     card.querySelector(".community-reply").addEventListener("click", () => openCommunityComment(topic.id));
+    if (topic !== sampleCommunityTopic && topic.author === activeAccount) {
+      const edit = card.querySelector(".community-edit");
+      edit.hidden = false;
+      edit.addEventListener("click", () => openCommunityTopicForm(topic));
+    }
     return card;
   }
 
@@ -129,16 +135,26 @@ function renderCommunity(openTopicId) {
   }
 }
 
-function openCommunityTopicForm() {
+function openCommunityTopicForm(topic = null) {
+  if (topic && (topic === sampleCommunityTopic || topic.author !== activeAccount)) return;
   if (!activeAccount) {
     openAccountDialog({ createCommunityTopic: true });
     return;
   }
   const form = byId("community-topic-form");
+  const dialog = byId("community-topic-dialog");
+  const heading = byId("community-topic-title");
+  const name = byId("community-topic-name");
+  editingCommunityTopic = topic;
   form.reset();
+  name.value = topic?.title || "";
+  byId("community-topic-body").value = topic?.body || "";
+  heading.textContent = topic ? "주제 수정" : "주제 등록";
+  dialog.querySelector("[data-close]").setAttribute("aria-label", heading.textContent + " 닫기");
+  form.querySelector("[type=submit]").textContent = topic ? "수정 저장" : "주제 올리기";
   form.querySelector(".community-error").textContent = "";
-  byId("community-topic-dialog").showModal();
-  byId("community-topic-name").focus();
+  dialog.showModal();
+  name.focus();
 }
 
 function openCommunityComment(topicId) {
@@ -162,7 +178,7 @@ function setupCommunity() {
   const topicForm = byId("community-topic-form");
   const topicName = byId("community-topic-name");
   const topicError = topicForm.querySelector(".community-error");
-  byId("new-community-topic").addEventListener("click", openCommunityTopicForm);
+  byId("new-community-topic").addEventListener("click", () => openCommunityTopicForm());
   window.addEventListener("hashchange", focusLinkedCommunityComment);
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && Date.now() >= nextCommunityDeadline) renderCommunity();
@@ -176,17 +192,37 @@ function setupCommunity() {
       topicError.textContent = "제목과 설명을 입력해 주세요.";
       return;
     }
-    const topic = { id: crypto.randomUUID(), author: activeAccount, title, body, date: new Date().toISOString() };
+    const previous = editingCommunityTopic;
+    const author = activeAccount;
+    const topicId = previous?.id || crypto.randomUUID();
+    let staleTopic = false;
     try {
-      saveChanges((state) => ({ ...state, communityTopics: [topic, ...(state.communityTopics || [])] }));
+      saveChanges((state) => {
+        const topics = state.communityTopics || [];
+        if (!previous) {
+          const topic = { id: topicId, author, title, body, date: new Date().toISOString() };
+          return { ...state, communityTopics: [topic, ...topics] };
+        }
+        const current = topics.find(({ id }) => id === topicId);
+        if (!current || current.author !== author || current.title !== previous.title || current.body !== previous.body) {
+          staleTopic = true;
+          throw new Error("Topic changed");
+        }
+        return {
+          ...state,
+          communityTopics: topics.map((topic) => topic === current ? { ...topic, title, body } : topic),
+        };
+      });
     } catch {
-      topicError.textContent = "주제를 저장하지 못했어요. 다시 시도해 주세요.";
+      topicError.textContent = staleTopic
+        ? "발제가 변경됐어요. 수정 창을 닫고 다시 열어 주세요."
+        : "주제를 저장하지 못했어요. 다시 시도해 주세요.";
       return;
     }
     topicDialog.close();
-    renderCommunity(topic.id);
-    byId("community-topic-" + topic.id).querySelector("h3").focus();
-    announce.textContent = "주제를 올렸어요.";
+    renderCommunity(previous ? undefined : topicId);
+    byId("community-topic-" + topicId).querySelector(previous ? ".community-edit" : "h3").focus();
+    announce.textContent = previous ? "주제를 수정했어요." : "주제를 올렸어요.";
   });
 
   const dialog = byId("community-comment-dialog");
