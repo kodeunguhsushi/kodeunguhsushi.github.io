@@ -21,7 +21,8 @@ function getSampleCommunityTopic(state) {
 }
 
 function communityTopics(state) {
-  return [...(state.communityTopics || []), getSampleCommunityTopic(state)];
+  const topics = state.communityTopics || [];
+  return state.communitySampleTopic === null ? topics : [...topics, getSampleCommunityTopic(state)];
 }
 
 function isSampleTopic(topic) {
@@ -29,7 +30,60 @@ function isSampleTopic(topic) {
 }
 
 function canEditCommunityTopic(topic) {
-  return isSampleTopic(topic) ? canManageMembers() : topic.author === activeAccount;
+  return Boolean(activeAccount) && (isSampleTopic(topic) ? canManageMembers() : topic.author === activeAccount);
+}
+
+function showCommunityActionError(message = "") {
+  const error = byId("community-action-error");
+  error.textContent = message;
+  error.hidden = !message;
+}
+
+function confirmCommunityTopicDeletion(topicId) {
+  showCommunityActionError();
+  confirmDeletion("발제 삭제", "이 발제에 달린 댓글과 첨부 사진도 함께 삭제돼요.", () => {
+    try {
+      saveChanges((state) => {
+        const topic = communityTopics(state).find(({ id }) => id === topicId);
+        if (!topic || !canEditCommunityTopic(topic)) throw new Error("Topic unavailable");
+        const remaining = { ...state, communityComments: withoutEntry(state.communityComments, topicId) };
+        if (isSampleTopic(topic)) return { ...remaining, communitySampleTopic: null };
+        return { ...remaining, communityTopics: state.communityTopics.filter(({ id }) => id !== topicId) };
+      });
+    } catch {
+      showCommunityActionError("발제를 삭제하지 못했어요. 새로고침 후 다시 시도해 주세요.");
+      return;
+    }
+    renderCommunity();
+    byId("new-community-topic").focus();
+    announce.textContent = "발제를 삭제했어요.";
+  });
+}
+
+function confirmCommunityCommentDeletion(topicId, commentId) {
+  showCommunityActionError();
+  confirmDeletion("댓글 삭제", "댓글과 첨부 사진이 함께 삭제돼요.", () => {
+    try {
+      saveChanges((state) => {
+        const comments = state.communityComments?.[topicId] || [];
+        const comment = comments.find(({ id }) => id === commentId);
+        if (!activeAccount || !comment || comment.author !== activeAccount) throw new Error("Comment unavailable");
+        const remaining = comments.filter(({ id }) => id !== commentId);
+        return {
+          ...state,
+          communityComments: remaining.length
+            ? { ...state.communityComments, [topicId]: remaining }
+            : withoutEntry(state.communityComments, topicId),
+        };
+      });
+    } catch {
+      showCommunityActionError("댓글을 삭제하지 못했어요. 새로고침 후 다시 시도해 주세요.");
+      return;
+    }
+    renderCommunity(topicId);
+    byId("community-topic-" + topicId)?.querySelector(".community-reply").focus();
+    announce.textContent = "댓글을 삭제했어요.";
+  });
 }
 
 function communityCommentAnchor(id) {
@@ -73,9 +127,9 @@ function renderCommunityComment(comment, topicId) {
     return button;
   }));
   if (comment.author === activeAccount) {
-    const edit = item.querySelector(".community-comment-edit");
-    edit.hidden = false;
-    edit.addEventListener("click", () => openCommunityComment(topicId, comment));
+    item.querySelector(".community-comment-actions").hidden = false;
+    item.querySelector(".community-comment-edit").addEventListener("click", () => openCommunityComment(topicId, comment));
+    item.querySelector(".community-comment-delete").addEventListener("click", () => confirmCommunityCommentDeletion(topicId, comment.id));
   }
   return item;
 }
@@ -139,6 +193,9 @@ function renderCommunity(openTopicId) {
       const edit = card.querySelector(".community-edit");
       edit.hidden = false;
       edit.addEventListener("click", () => openCommunityTopicForm(topic));
+      const remove = card.querySelector(".community-delete");
+      remove.hidden = false;
+      remove.addEventListener("click", () => confirmCommunityTopicDeletion(topic.id));
     }
     return card;
   }
@@ -268,7 +325,7 @@ function setupCommunity() {
           return { ...state, communityTopics: [topic, ...topics] };
         }
         const sample = isSampleTopic(previous);
-        const current = sample ? getSampleCommunityTopic(state) : topics.find(({ id }) => id === topicId);
+        const current = communityTopics(state).find(({ id }) => id === topicId);
         if (!current || !canEditCommunityTopic(current) || current.title !== previous.title || current.body !== previous.body) {
           staleTopic = true;
           throw new Error("Topic changed");
