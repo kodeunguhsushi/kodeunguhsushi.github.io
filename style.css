@@ -368,11 +368,13 @@ html:has(> .has-bottom-nav) {
 .bottom-nav-item:is([aria-current="page"], [aria-expanded="true"]) .bottom-nav-icon { background: var(--accent-light); }
 #community .section-head { align-items: flex-start; }
 #community .section-head .muted { margin-top: 6px; }
-#community-past-topics { display: grid; gap: 16px; }
+#community-active-topics, #community-past-topics { display: grid; gap: 16px; }
 .community-archive { margin-top: 26px; }
 #community-archive-title { margin-bottom: 10px; font-size: 1.18rem; }
 .community-meta { flex-wrap: wrap; }
 .community-card h3 { margin: 9px 0 6px; font-size: 1.2rem; line-height: 1.35; overflow-wrap: anywhere; }
+.community-period { font-size: .8rem; }
+.community-period[data-active] { color: var(--accent-ink); font-weight: 750; }
 .community-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .community-discussion { margin-top: 17px; border-block-start: 1px solid var(--rule); }
 .community-discussion summary { width: fit-content; padding: 10px 0; color: var(--accent-ink); font-size: .9rem; font-weight: 800; cursor: pointer; }

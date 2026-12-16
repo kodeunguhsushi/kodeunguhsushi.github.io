@@ -4,6 +4,14 @@ const sampleCommunityTopic = {
   title: "치킨을 추천해 주세요",
   body: "여러분이 자주 가는 치킨집은 어디인가요? 가게 이름과 좋아하는 메뉴를 댓글로 알려 주세요. 찍어 둔 사진이 있다면 함께 올려 주세요!",
 };
+const communityTopicDuration = 7 * 24 * 60 * 60 * 1000;
+const communityDeadlineFormat = new Intl.DateTimeFormat("ko-KR", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "Asia/Seoul",
+});
+let communityRefreshTimer;
+let nextCommunityDeadline = Infinity;
 
 function communityTopics(state) {
   return [...(state.communityTopics || []), sampleCommunityTopic];
@@ -45,17 +53,30 @@ function renderCommunityComment(comment) {
 }
 
 function renderCommunity(openTopicId) {
-  byId("new-community-topic").hidden = !canManageMembers();
-  const latest = byId("community-latest-topic");
+  const current = byId("community-active-topics");
   const archive = byId("community-archive");
-  const previousLatestId = latest.firstElementChild?.id;
-  const [currentTopic, ...pastTopics] = communityTopics(saved);
-  const currentId = "community-topic-" + currentTopic.id;
-  const latestChanged = previousLatestId !== currentId;
+  const previousLatestId = current.firstElementChild?.id;
   const expanded = new Set([...byId("community").querySelectorAll("details[open]")].map((element) => element.closest("article").id));
-  if (latestChanged) expanded.delete(previousLatestId);
+  const topics = communityTopics(saved);
+  const activeTopics = [];
+  const pastTopics = [];
+  const now = Date.now();
+  nextCommunityDeadline = Infinity;
+  for (const topic of topics) {
+    const deadline = Date.parse(topic.date) + communityTopicDuration;
+    const entry = { topic, deadline };
+    if (deadline > now) {
+      activeTopics.push(entry);
+      nextCommunityDeadline = Math.min(nextCommunityDeadline, deadline);
+    } else if (topic === sampleCommunityTopic && topics.length === 1) {
+      activeTopics.push(entry);
+    } else {
+      pastTopics.push(entry);
+    }
+  }
+  const firstActiveId = activeTopics[0]?.topic.id;
 
-  function createTopicCard(topic) {
+  function createTopicCard({ topic, deadline }) {
     const card = byId("community-topic-template").content.firstElementChild.cloneNode(true);
     card.id = "community-topic-" + topic.id;
     const profile = displayProfile(topic.author);
@@ -64,9 +85,24 @@ function renderCommunity(openTopicId) {
     card.querySelector("h3").textContent = topic.title;
     card.querySelector(".community-text").textContent = topic.body;
     setCommunityDate(card.querySelector("time"), topic.date);
+    const period = card.querySelector(".community-period");
+    const isActive = deadline > now;
+    period.toggleAttribute("data-active", isActive);
+    if (topic === sampleCommunityTopic) {
+      period.textContent = "예시 발제";
+    } else if (isActive) {
+      const end = document.createElement("time");
+      const endDate = new Date(deadline);
+      end.dateTime = endDate.toISOString();
+      end.textContent = communityDeadlineFormat.format(endDate);
+      period.append("진행 중 · ", end, "까지");
+    } else {
+      period.textContent = "게시 기간 종료 · 댓글과 사진 작성 가능";
+    }
     const comments = saved.communityComments?.[topic.id] || [];
     const discussion = card.querySelector("details");
-    discussion.open = openTopicId === topic.id || expanded.has(card.id) || (latestChanged && card.id === currentId);
+    discussion.open = openTopicId === topic.id || expanded.has(card.id)
+      || (topic.id === firstActiveId && card.id !== previousLatestId);
     discussion.querySelector("summary").textContent = `댓글 ${comments.length.toLocaleString("ko-KR")}개`;
     discussion.querySelector(".community-empty").hidden = comments.length > 0;
     discussion.querySelector(".community-comments").replaceChildren(...comments.map(renderCommunityComment));
@@ -74,9 +110,27 @@ function renderCommunity(openTopicId) {
     return card;
   }
 
-  latest.replaceChildren(createTopicCard(currentTopic));
+  current.replaceChildren(...activeTopics.map(createTopicCard));
+  byId("community-active-empty").hidden = activeTopics.length > 0;
   archive.hidden = pastTopics.length === 0;
   byId("community-past-topics").replaceChildren(...pastTopics.map(createTopicCard));
+  clearTimeout(communityRefreshTimer);
+  if (nextCommunityDeadline !== Infinity) {
+    const delay = Math.min(communityTopicDuration, nextCommunityDeadline - Date.now());
+    communityRefreshTimer = setTimeout(renderCommunity, Math.max(0, delay));
+  }
+}
+
+function openCommunityTopicForm() {
+  if (!activeAccount) {
+    openAccountDialog({ createCommunityTopic: true });
+    return;
+  }
+  const form = byId("community-topic-form");
+  form.reset();
+  form.querySelector(".community-error").textContent = "";
+  byId("community-topic-dialog").showModal();
+  byId("community-topic-name").focus();
 }
 
 function openCommunityComment(topicId) {
@@ -100,16 +154,13 @@ function setupCommunity() {
   const topicForm = byId("community-topic-form");
   const topicName = byId("community-topic-name");
   const topicError = topicForm.querySelector(".community-error");
-  byId("new-community-topic").addEventListener("click", () => {
-    if (!canManageMembers()) return;
-    topicForm.reset();
-    topicError.textContent = "";
-    topicDialog.showModal();
-    topicName.focus();
+  byId("new-community-topic").addEventListener("click", openCommunityTopicForm);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && Date.now() >= nextCommunityDeadline) renderCommunity();
   });
   topicForm.addEventListener("submit", (event) => {
     event.preventDefault();
-    if (!canManageMembers()) return;
+    if (!activeAccount) return;
     const title = topicName.value.trim();
     const body = byId("community-topic-body").value.trim();
     if (!title || !body) {

@@ -1115,7 +1115,6 @@ async function identifyDemoManager(account) {
   if (activeAccount !== account) return;
   byId("manage-link").hidden = false;
   if (isManagementPage) renderMemberManagement();
-  if (isCommunityPage) byId("new-community-topic").hidden = false;
 }
 
 function approveMember(account) {
@@ -1508,6 +1507,10 @@ function selectAccount(account) {
   }
   if (account && request?.communityTopicId) {
     openCommunityComment(request.communityTopicId);
+    return;
+  }
+  if (account && request?.createCommunityTopic) {
+    openCommunityTopicForm();
     return;
   }
   const target = account && request && byId(`review-${request.reviewId}`)?.querySelector(request.target);
