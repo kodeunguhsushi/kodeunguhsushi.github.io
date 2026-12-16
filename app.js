@@ -70,6 +70,7 @@ const reviewPageId = pageUrl.searchParams.get("review");
 const isReviewPage = !isManagementPage && reviewPageId !== null;
 const reviewAuthorId = pageUrl.searchParams.get("author");
 const isAuthorPage = !isManagementPage && !isReviewPage && reviewAuthorId !== null;
+const isCommunityPage = !isManagementPage && !isReviewPage && !isAuthorPage && pageUrl.searchParams.get("tab") === "community";
 let reviewView = pageUrl.searchParams.get("view") === "mine" ? "mine" : "all";
 let reviewLoginRequest = null;
 const mapReviewSignupKey = "godeungeo-map-review-signup";
@@ -78,6 +79,7 @@ const replyTargets = new Map();
 
 const byId = (id) => document.getElementById(id);
 const accountTrigger = byId("account-trigger");
+const myNavButton = byId("bottom-my");
 const headerAvatar = byId("account-avatar");
 const accountDialog = byId("account-dialog");
 const accountProfile = byId("account-profile-view");
@@ -1251,6 +1253,11 @@ function render() {
     );
     return;
   }
+  if (isCommunityPage) {
+    const discussions = allReviews.filter((review) => reviewComments(saved, review.id).some((comment) => !comment.deleted));
+    renderReviewList(discussions, "아직 댓글이 달린 후기가 없어요.");
+    return;
+  }
   const showAll = !signedIn || reviewView === "all";
   byId("reviews-title").textContent = showAll ? (staff ? "참가자 후기" : "전체 후기") : "내 후기";
   byId("new-review").hidden = !canWrite;
@@ -1463,6 +1470,7 @@ function openAccountDialog(request = null) {
     renderLoginOptions();
   }
   accountDialog.showModal();
+  myNavButton.setAttribute("aria-expanded", "true");
 }
 
 function renderLoginOptions() {
@@ -1501,11 +1509,18 @@ function selectAccount(account) {
     openReviewForm(null, place);
     return;
   }
+  if (account && request?.showProfileAfterLogin) {
+    myNavButton.focus();
+    openAccountDialog();
+    return;
+  }
   const target = account && request && byId(`review-${request.reviewId}`)?.querySelector(request.target);
   (target || accountTrigger).focus();
 }
 
 accountTrigger.addEventListener("click", () => openAccountDialog());
+myNavButton.addEventListener("click", () => openAccountDialog({ showProfileAfterLogin: true }));
+accountDialog.addEventListener("close", () => myNavButton.setAttribute("aria-expanded", String(accountDialog.open)));
 byId("management-login").addEventListener("click", () => openAccountDialog());
 signOut.addEventListener("click", () => selectAccount(null));
 byId("account-login-view").querySelector(".join-link").addEventListener("click", () => {
@@ -1528,7 +1543,7 @@ function setReviewView(view) {
 
 reviewViewButtons.forEach((button) => button.addEventListener("click", () => setReviewView(button.dataset.view)));
 byId("profile-my-reviews").addEventListener("click", (event) => {
-  if (isReviewPage || isAuthorPage || isManagementPage || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  if (isReviewPage || isAuthorPage || isManagementPage || isCommunityPage || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
   accountDialog.close();
   setReviewView("mine");
@@ -1652,7 +1667,7 @@ reviewDialog.addEventListener("cancel", (event) => {
 });
 
 function takeSignupPlace() {
-  if (isReviewPage || isAuthorPage || isManagementPage) return null;
+  if (isReviewPage || isAuthorPage || isManagementPage || isCommunityPage) return null;
   try {
     const place = JSON.parse(sessionStorage.getItem(mapReviewSignupKey));
     sessionStorage.removeItem(mapReviewSignupKey);
@@ -1667,6 +1682,13 @@ if (isManagementPage) {
   byId("review-area").hidden = true;
   byId("member-management").hidden = false;
   document.title = "회원 관리 · 고등어봉초밥";
+}
+if (isManagementPage || isAuthorPage || isCommunityPage) byId("bottom-feed").removeAttribute("aria-current");
+if (isCommunityPage) {
+  byId("site-hero").hidden = true;
+  byId("bottom-community").setAttribute("aria-current", "page");
+  byId("reviews-title").textContent = "커뮤니티";
+  document.title = "커뮤니티 · 고등어봉초밥";
 }
 if (isReviewPage || isAuthorPage) {
   byId("site-hero").hidden = true;
