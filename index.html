@@ -22,11 +22,11 @@
   <link rel="preconnect" href="https://maps.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..900&amp;display=swap">
   <link rel="stylesheet" href="./maplibre-gl.css">
-  <link rel="stylesheet" href="./style.css?v=community-topics">
+  <link rel="stylesheet" href="./style.css?v=community-archive">
   <script src="./kakao-maps.js" data-kakao-maps-key="9cca2c91d44d347af6a253d596c06b08" defer></script>
   <script src="./google-maps.js?v=map-search" data-google-maps-key="AIzaSyAsbT01iz8ZkPuL5cWgd87Yfi_LML6bKAY" data-google-map-id="b03e394f5cefa157fd13182b" defer></script>
   <script src="./profile-data.js?v=photo-100kb" defer></script>
-  <script src="./community.js?v=community-topics" defer></script>
+  <script src="./community.js?v=community-archive" defer></script>
   <script src="./app.js?v=community-topics" defer></script>
   <script src="./maplibre-gl.js" defer></script>
   <script src="./banner-map.js?v=map-review-stars" defer></script>
@@ -173,7 +173,11 @@
           </div>
           <button class="primary" type="button" id="new-community-topic" hidden>주제 등록</button>
         </div>
-        <div id="community-topics"></div>
+        <div id="community-latest-topic"></div>
+        <section class="community-archive" id="community-archive" aria-labelledby="community-archive-title" hidden>
+          <h3 id="community-archive-title">지난 발제</h3>
+          <div id="community-past-topics"></div>
+        </section>
         <p class="sample-note community-sample-note">체험용입니다. 새 주제와 댓글은 이 브라우저에 저장됩니다.</p>
       </section>
       <p id="announcement" class="sr-only" role="status"></p>
@@ -374,15 +378,15 @@
     </div>
   </template>
   <template id="community-topic-template">
-    <article class="community-card">
-      <header class="community-card-header">
-        <div class="community-meta muted">
-          <span class="community-manager">운영진</span>
-          <span class="community-author"></span>
-          <time></time>
+    <article class="review review-detail community-card">
+      <header>
+        <div class="byline community-meta">
+          <span class="avatar" aria-hidden="true"></span>
+          <strong class="author community-author"></strong>
+          <time class="muted date"></time>
         </div>
         <h3 tabindex="-1"></h3>
-        <p class="community-text"></p>
+        <p class="review-body community-text"></p>
       </header>
       <details class="community-discussion">
         <summary></summary>

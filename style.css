@@ -361,24 +361,10 @@ html:has(> .has-bottom-nav) {
 .bottom-nav-item:is([aria-current="page"], [aria-expanded="true"]) .bottom-nav-icon { background: var(--accent-light); }
 #community .section-head { align-items: flex-start; }
 #community .section-head .muted { margin-top: 6px; }
-#community-topics { display: grid; gap: 16px; }
-.community-card {
-  min-width: 0;
-  padding: clamp(16px, 3.5vw, 24px);
-  border: 1px solid var(--rule);
-  border-radius: 16px;
-  background: var(--panel);
-}
-.community-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
-.community-manager {
-  padding: 2px 8px;
-  border-radius: 6px;
-  background: var(--accent-light);
-  color: var(--accent-ink);
-  font-size: .76rem;
-  font-weight: 800;
-}
-.community-meta time { margin-inline-start: auto; }
+#community-past-topics { display: grid; gap: 16px; }
+.community-archive { margin-top: 26px; }
+#community-archive-title { margin-bottom: 10px; font-size: 1.18rem; }
+.community-meta { flex-wrap: wrap; }
 .community-card h3 { margin: 9px 0 6px; font-size: clamp(1.2rem, 4vw, 1.55rem); line-height: 1.35; overflow-wrap: anywhere; }
 .community-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .community-discussion { margin-top: 17px; border-block-start: 1px solid var(--rule); }

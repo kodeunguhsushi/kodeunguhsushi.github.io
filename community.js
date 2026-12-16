@@ -46,27 +46,37 @@ function renderCommunityComment(comment) {
 
 function renderCommunity(openTopicId) {
   byId("new-community-topic").hidden = !canManageMembers();
-  const list = byId("community-topics");
-  const firstRender = !list.childElementCount;
-  const expanded = new Set([...list.querySelectorAll("details[open]")].map((element) => element.closest("article").id));
-  const topics = communityTopics(saved);
-  list.replaceChildren(...topics.map((topic, index) => {
+  const latest = byId("community-latest-topic");
+  const archive = byId("community-archive");
+  const previousLatestId = latest.firstElementChild?.id;
+  const [currentTopic, ...pastTopics] = communityTopics(saved);
+  const currentId = "community-topic-" + currentTopic.id;
+  const latestChanged = previousLatestId !== currentId;
+  const expanded = new Set([...byId("community").querySelectorAll("details[open]")].map((element) => element.closest("article").id));
+  if (latestChanged) expanded.delete(previousLatestId);
+
+  function createTopicCard(topic) {
     const card = byId("community-topic-template").content.firstElementChild.cloneNode(true);
     card.id = "community-topic-" + topic.id;
-    card.querySelector(".community-author").textContent = displayProfile(topic.author).name;
-    card.querySelector(".community-author").hidden = topic === sampleCommunityTopic;
+    const profile = displayProfile(topic.author);
+    avatar(card.querySelector(".avatar"), profile, "mini");
+    card.querySelector(".community-author").textContent = topic === sampleCommunityTopic ? "운영진" : profile.name;
     card.querySelector("h3").textContent = topic.title;
     card.querySelector(".community-text").textContent = topic.body;
     setCommunityDate(card.querySelector("time"), topic.date);
     const comments = saved.communityComments?.[topic.id] || [];
     const discussion = card.querySelector("details");
-    discussion.open = openTopicId === topic.id || expanded.has(card.id) || (firstRender && index === 0);
+    discussion.open = openTopicId === topic.id || expanded.has(card.id) || (latestChanged && card.id === currentId);
     discussion.querySelector("summary").textContent = `댓글 ${comments.length.toLocaleString("ko-KR")}개`;
     discussion.querySelector(".community-empty").hidden = comments.length > 0;
     discussion.querySelector(".community-comments").replaceChildren(...comments.map(renderCommunityComment));
     card.querySelector(".community-reply").addEventListener("click", () => openCommunityComment(topic.id));
     return card;
-  }));
+  }
+
+  latest.replaceChildren(createTopicCard(currentTopic));
+  archive.hidden = pastTopics.length === 0;
+  byId("community-past-topics").replaceChildren(...pastTopics.map(createTopicCard));
 }
 
 function openCommunityComment(topicId) {
