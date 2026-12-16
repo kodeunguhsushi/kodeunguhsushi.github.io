@@ -70,7 +70,9 @@ const reviewPageId = pageUrl.searchParams.get("review");
 const isReviewPage = !isManagementPage && reviewPageId !== null;
 const reviewAuthorId = pageUrl.searchParams.get("author");
 const isAuthorPage = !isManagementPage && !isReviewPage && reviewAuthorId !== null;
-const isCommunityPage = !isManagementPage && !isReviewPage && !isAuthorPage && pageUrl.searchParams.get("tab") === "community";
+const standaloneTab = !isManagementPage && !isReviewPage && !isAuthorPage ? pageUrl.searchParams.get("tab") : null;
+const isCommunityPage = standaloneTab === "community";
+const isMyCommentsPage = standaloneTab === "my-comments";
 let reviewView = pageUrl.searchParams.get("view") === "mine" ? "mine" : "all";
 let reviewLoginRequest = null;
 const mapReviewSignupKey = "godeungeo-map-review-signup";
@@ -153,6 +155,18 @@ function getReviewMapPlaces(provider = "kakao") {
 
 function reviewPageUrl(id) {
   return `./?review=${encodeURIComponent(id)}`;
+}
+
+function reviewCommentAnchor(reviewId, commentId) {
+  return `comment-${reviewId}-${commentId}`;
+}
+
+function reviewCommentUrl(reviewId, commentId) {
+  return `${reviewPageUrl(reviewId)}#${encodeURIComponent(reviewCommentAnchor(reviewId, commentId))}`;
+}
+
+function reviewRestaurantName(review) {
+  return reviewPlaceNames.get(String(review.placeId)) || review.restaurant || review.placeQuery || "음식점 후기";
 }
 
 function reviewAuthorUrl(id) {
@@ -425,6 +439,14 @@ function savedReviewComments(state, reviewId) {
     ...(state.replies[reviewId] || []).map((text, index) => ({ id: `staff-${index}`, author: "crew", text })),
     ...(state.comments?.[reviewId] || []).map((comment, index) => ({ ...comment, id: comment.id ?? `saved-${index}` })),
   ];
+}
+
+function renderDate(element, date) {
+  const dateValue = Date.parse(date);
+  element.hidden = !Number.isFinite(dateValue);
+  if (element.hidden) return;
+  element.dateTime = date;
+  element.textContent = formatter.format(dateValue);
 }
 
 function reviewComments(state, reviewId) {
@@ -861,8 +883,7 @@ function setupReviewDiscussion(card, reviewId) {
   function renderComment(comment, hasReplies) {
     const row = commentTemplate.content.firstElementChild.cloneNode(true);
     const text = row.querySelector(".comment-text");
-    const commentTarget = `comment-${reviewId}-${comment.id}`;
-    if (isReviewPage) row.id = commentTarget;
+    if (isReviewPage) row.id = reviewCommentAnchor(reviewId, comment.id);
     if (comment.deleted) {
       row.classList.add("comment-deleted");
       row.querySelector(".comment-profile-link").hidden = true;
@@ -876,7 +897,7 @@ function setupReviewDiscussion(card, reviewId) {
     row.querySelector(".comment-profile-link").href = reviewAuthorUrl(comment.author);
     row.querySelector(".author-temperature").dataset.author = comment.author;
     text.textContent = comment.text;
-    if (!isReviewPage) text.href = `${reviewPageUrl(reviewId)}#${encodeURIComponent(commentTarget)}`;
+    if (!isReviewPage) text.href = reviewCommentUrl(reviewId, comment.id);
     const replyTo = commentsById.get(comment.replyToId);
     if (replyTo && !replyTo.deleted && replyTo.id !== comment.parentId) {
       const mention = row.querySelector(".comment-mention");
@@ -962,7 +983,7 @@ function setupReviewDiscussion(card, reviewId) {
       return;
     }
     commentError.textContent = "";
-    const comment = { id: crypto.randomUUID(), author: activeAccount, text };
+    const comment = { id: crypto.randomUUID(), author: activeAccount, text, date: new Date().toISOString() };
     const replyTo = commentsById.get(replyTargets.get(reviewId));
     if (replyTo) {
       comment.parentId = replyTo.parentId || replyTo.id;
@@ -1005,7 +1026,7 @@ function renderReview(review) {
   card.querySelector(".author-temperature").dataset.author = review.author;
   card.querySelector(".date").textContent = formatter.format(new Date(review.date));
   const restaurant = card.querySelector(".restaurant");
-  const restaurantName = reviewPlaceNames.get(String(review.placeId)) || review.restaurant || review.placeQuery || "음식점 후기";
+  const restaurantName = reviewRestaurantName(review);
   const reviewUrl = reviewPageUrl(review.id);
   restaurant.textContent = restaurantName;
   const mapUrl = review.placeProvider === "google"
@@ -1100,6 +1121,55 @@ function renderReviewList(reviews, emptyMessage) {
   byId("empty").textContent = emptyMessage;
   reviewList.replaceChildren(...reviews.map(renderReview));
   renderAuthorTemperatures(reviewList, saved);
+}
+
+function renderMyComments() {
+  const list = byId("my-comment-list");
+  byId("my-comments-sign-in").hidden = Boolean(activeAccount);
+  byId("my-comments-empty").hidden = true;
+  if (!activeAccount) {
+    list.replaceChildren();
+    return;
+  }
+  const wrote = (comment) => comment.author === activeAccount && !comment.deleted;
+  const reviewEntries = [...saved.posts, ...catalog].flatMap((review) =>
+    savedReviewComments(saved, review.id).reverse().filter(wrote).map(({ id, date, text, parentId }) => ({
+      title: reviewRestaurantName(review),
+      source: parentId ? "후기 답글" : "후기 댓글",
+      url: reviewCommentUrl(review.id, id),
+      date,
+      text,
+    })),
+  );
+  const communityEntries = communityTopics(saved).flatMap((topic) =>
+    (saved.communityComments?.[topic.id] || []).filter(wrote).map(({ id, date, body, photos }) => ({
+      title: topic.title,
+      source: "커뮤니티 댓글",
+      url: communityCommentUrl(id),
+      date,
+      text: body,
+      photoCount: photos?.length || 0,
+    })),
+  );
+  const entries = [...reviewEntries, ...communityEntries];
+  entries.sort((left, right) => (Date.parse(right.date) || 0) - (Date.parse(left.date) || 0));
+  byId("my-comments-empty").hidden = entries.length > 0;
+  list.replaceChildren(...entries.map(({ title, source, url, date, text, photoCount }) => {
+    const item = byId("my-comment-template").content.firstElementChild.cloneNode(true);
+    item.querySelector("a").href = url;
+    item.querySelector(".my-comment-source").textContent = source;
+    item.querySelector(".my-comment-subject").textContent = title;
+    const body = item.querySelector(".my-comment-text");
+    body.textContent = text;
+    body.hidden = !text;
+    const media = item.querySelector(".my-comment-media");
+    if (photoCount) {
+      media.hidden = false;
+      media.textContent = `사진 ${photoCount}장`;
+    }
+    renderDate(item.querySelector("time"), date);
+    return item;
+  }));
 }
 
 function canManageMembers() {
@@ -1224,6 +1294,10 @@ function render() {
   byId("edit-profile").hidden = !canWrite;
   if (isManagementPage) {
     renderMemberManagement();
+    return;
+  }
+  if (isMyCommentsPage) {
+    renderMyComments();
     return;
   }
   const allReviews = [...saved.posts, ...catalog];
@@ -1521,6 +1595,7 @@ accountTrigger.addEventListener("click", () => openAccountDialog());
 myNavButton.addEventListener("click", () => openAccountDialog({ showProfileAfterLogin: true }));
 accountDialog.addEventListener("close", () => myNavButton.setAttribute("aria-expanded", String(accountDialog.open)));
 byId("management-login").addEventListener("click", () => openAccountDialog());
+byId("my-comments-login").addEventListener("click", () => openAccountDialog());
 signOut.addEventListener("click", () => selectAccount(null));
 byId("account-login-view").querySelector(".join-link").addEventListener("click", () => {
   if (!reviewLoginRequest?.place) return;
@@ -1542,7 +1617,7 @@ function setReviewView(view) {
 
 reviewViewButtons.forEach((button) => button.addEventListener("click", () => setReviewView(button.dataset.view)));
 byId("profile-my-reviews").addEventListener("click", (event) => {
-  if (isReviewPage || isAuthorPage || isManagementPage || isCommunityPage || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  if (isReviewPage || isAuthorPage || isManagementPage || isCommunityPage || isMyCommentsPage || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
   accountDialog.close();
   setReviewView("mine");
@@ -1553,9 +1628,10 @@ byId("profile-my-reviews").addEventListener("click", (event) => {
 window.addEventListener("storage", ({ key }) => {
   if (key !== storageKey) return;
   const state = readSaved();
-  if (isManagementPage || isCommunityPage || (accountDialog.open && !activeAccount)) saved = state;
+  if (isManagementPage || isCommunityPage || isMyCommentsPage || (accountDialog.open && !activeAccount)) saved = state;
   if (isManagementPage) renderMemberManagement();
   if (isCommunityPage) renderCommunity();
+  if (isMyCommentsPage) renderMyComments();
   if (accountDialog.open && !activeAccount) renderLoginOptions();
   if (accountDialog.open && activeAccount) renderProfileStats(accountProfile, state, activeAccount);
   if (!authorProfile.hidden) renderProfileStats(authorProfile, state, reviewAuthorId);
@@ -1667,7 +1743,7 @@ reviewDialog.addEventListener("cancel", (event) => {
 });
 
 function takeSignupPlace() {
-  if (isReviewPage || isAuthorPage || isManagementPage || isCommunityPage) return null;
+  if (isReviewPage || isAuthorPage || isManagementPage || isCommunityPage || isMyCommentsPage) return null;
   try {
     const place = JSON.parse(sessionStorage.getItem(mapReviewSignupKey));
     sessionStorage.removeItem(mapReviewSignupKey);
@@ -1683,7 +1759,15 @@ if (isManagementPage) {
   byId("member-management").hidden = false;
   document.title = "회원 관리 · 고등어봉초밥";
 }
-if (isManagementPage || isAuthorPage || isCommunityPage) byId("bottom-feed").removeAttribute("aria-current");
+if (isManagementPage || isAuthorPage || isCommunityPage || isMyCommentsPage) byId("bottom-feed").removeAttribute("aria-current");
+if (isMyCommentsPage) {
+  byId("site-hero").hidden = true;
+  byId("review-sample-note").hidden = true;
+  byId("reviews").hidden = true;
+  byId("my-comments").hidden = false;
+  myNavButton.setAttribute("aria-current", "page");
+  document.title = "내가 쓴 댓글 · 고등어봉초밥";
+}
 if (isCommunityPage) {
   byId("site-hero").hidden = true;
   byId("review-sample-note").hidden = true;
@@ -1711,6 +1795,7 @@ if (isReviewPage) {
 }
 render();
 identifyDemoManager(activeAccount);
+if (isCommunityPage) focusLinkedCommunityComment();
 if (isReviewPage && pageUrl.hash.startsWith("#comment-")) {
   document.querySelector(".comment-item:target")?.scrollIntoView({ block: "center" });
 }

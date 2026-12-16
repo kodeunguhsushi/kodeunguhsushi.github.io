@@ -22,12 +22,12 @@
   <link rel="preconnect" href="https://maps.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..900&amp;display=swap">
   <link rel="stylesheet" href="./maplibre-gl.css">
-  <link rel="stylesheet" href="./style.css?v=weekly-topics">
+  <link rel="stylesheet" href="./style.css?v=my-comments">
   <script src="./kakao-maps.js" data-kakao-maps-key="9cca2c91d44d347af6a253d596c06b08" defer></script>
   <script src="./google-maps.js?v=map-search" data-google-maps-key="AIzaSyAsbT01iz8ZkPuL5cWgd87Yfi_LML6bKAY" data-google-map-id="b03e394f5cefa157fd13182b" defer></script>
   <script src="./profile-data.js?v=photo-100kb" defer></script>
-  <script src="./community.js?v=weekly-topics" defer></script>
-  <script src="./app.js?v=weekly-topics" defer></script>
+  <script src="./community.js?v=my-comments" defer></script>
+  <script src="./app.js?v=my-comments" defer></script>
   <script src="./maplibre-gl.js" defer></script>
   <script src="./banner-map.js?v=mobile-layout" defer></script>
 </head>
@@ -181,6 +181,17 @@
         </section>
         <p class="sample-note community-sample-note">체험용입니다. 새 주제와 댓글은 이 브라우저에 저장됩니다.</p>
       </section>
+      <section id="my-comments" aria-labelledby="my-comments-title" hidden>
+        <div class="section-head">
+          <h2 id="my-comments-title">내가 쓴 댓글</h2>
+        </div>
+        <div class="empty" id="my-comments-sign-in" hidden>
+          <p>로그인하면 내가 쓴 댓글을 볼 수 있어요.</p>
+          <button class="primary" type="button" id="my-comments-login">로그인</button>
+        </div>
+        <p class="empty" id="my-comments-empty" hidden>아직 작성한 댓글이 없어요.</p>
+        <ol id="my-comment-list" aria-label="내가 쓴 댓글 목록"></ol>
+      </section>
       <p id="announcement" class="sr-only" role="status"></p>
     </div>
   </main>
@@ -230,7 +241,10 @@
           </div>
         </div>
       </div>
-      <a class="secondary profile-my-reviews" id="profile-my-reviews" href="./?view=mine#reviews-title">내가 쓴 후기 보기</a>
+      <div class="profile-activity-links">
+        <a class="secondary" id="profile-my-reviews" href="./?view=mine#reviews-title">내가 쓴 후기 보기</a>
+        <a class="secondary" href="./?tab=my-comments">내가 쓴 댓글 보기</a>
+      </div>
       <div class="account-actions">
         <button type="button" class="primary" id="edit-profile">프로필 편집</button>
         <button type="button" class="secondary" id="sign-out">로그아웃</button>
@@ -408,6 +422,19 @@
       </div>
       <p class="community-text"></p>
       <div class="community-comment-photos" hidden></div>
+    </li>
+  </template>
+  <template id="my-comment-template">
+    <li class="review">
+      <a class="my-comment-card review-detail">
+        <div class="byline my-comment-meta">
+          <span class="my-comment-source"></span>
+          <time class="muted date"></time>
+        </div>
+        <strong class="my-comment-subject"></strong>
+        <p class="my-comment-text"></p>
+        <p class="my-comment-media muted" hidden></p>
+      </a>
     </li>
   </template>
   <template id="review-template">

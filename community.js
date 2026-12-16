@@ -17,21 +17,29 @@ function communityTopics(state) {
   return [...(state.communityTopics || []), sampleCommunityTopic];
 }
 
-function setCommunityDate(element, date) {
-  element.hidden = !date;
-  if (date) {
-    element.dateTime = date;
-    element.textContent = formatter.format(new Date(date));
-  }
+function communityCommentAnchor(id) {
+  return "community-comment-" + id;
+}
+
+function communityCommentUrl(id) {
+  return "./?tab=community#" + encodeURIComponent(communityCommentAnchor(id));
+}
+
+function focusLinkedCommunityComment() {
+  const comment = document.querySelector(".community-comment:target");
+  if (!comment) return;
+  comment.closest("details").open = true;
+  comment.focus({ preventScroll: true });
+  comment.scrollIntoView({ block: "center" });
 }
 
 function renderCommunityComment(comment) {
   const item = byId("community-comment-template").content.firstElementChild.cloneNode(true);
   const profile = displayProfile(comment.author);
-  item.id = "community-comment-" + comment.id;
+  item.id = communityCommentAnchor(comment.id);
   avatar(item.querySelector(".avatar"), profile, "mini");
   item.querySelector("strong").textContent = profile.name;
-  setCommunityDate(item.querySelector("time"), comment.date);
+  renderDate(item.querySelector("time"), comment.date);
   const body = item.querySelector(".community-text");
   body.textContent = comment.body;
   body.hidden = !comment.body;
@@ -84,7 +92,7 @@ function renderCommunity(openTopicId) {
     card.querySelector(".community-author").textContent = topic === sampleCommunityTopic ? "운영진" : profile.name;
     card.querySelector("h3").textContent = topic.title;
     card.querySelector(".community-text").textContent = topic.body;
-    setCommunityDate(card.querySelector("time"), topic.date);
+    renderDate(card.querySelector("time"), topic.date);
     const period = card.querySelector(".community-period");
     const isActive = deadline > now;
     period.toggleAttribute("data-active", isActive);
@@ -155,6 +163,7 @@ function setupCommunity() {
   const topicName = byId("community-topic-name");
   const topicError = topicForm.querySelector(".community-error");
   byId("new-community-topic").addEventListener("click", openCommunityTopicForm);
+  window.addEventListener("hashchange", focusLinkedCommunityComment);
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && Date.now() >= nextCommunityDeadline) renderCommunity();
   });
@@ -283,7 +292,7 @@ function setupCommunity() {
     }
     dialog.close();
     renderCommunity(topicId);
-    byId("community-comment-" + comment.id).focus();
+    byId(communityCommentAnchor(comment.id)).focus();
     announce.textContent = "댓글을 올렸어요.";
   });
 
