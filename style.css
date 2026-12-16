@@ -211,8 +211,8 @@ h2 { font-size: 1.35rem; line-height: 1.24; letter-spacing: -.045em; }
 .review-actions button:hover { background: var(--paper); color: var(--ink); }
 .review-actions button:focus-visible { outline-offset: -2px; }
 .heart-control { display: inline-flex; align-items: center; }
-.heart-control :is(.review-like, .comment-like) { min-width: 34px; padding-inline: 4px; }
-.heart-control .like-count { min-width: 32px; padding-inline: 7px; }
+.heart-control :is(.review-like, .comment-like) { justify-content: flex-end; min-width: 34px; padding-inline: 4px 0; }
+.heart-control .like-count { justify-content: flex-start; min-width: 32px; padding-inline: 2px 7px; }
 .review-owner-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .review-owner-actions button { min-height: 40px; padding: 5px 12px; font-size: .82rem; }
 .review-delete:hover, .comment-delete:hover { color: #a02646; }
