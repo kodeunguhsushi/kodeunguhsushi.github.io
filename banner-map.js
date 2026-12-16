@@ -109,7 +109,6 @@ function addMapRestaurantSearch() {
   const status = document.querySelector("#map-place-status");
   const writeReview = document.querySelector("#map-write-review");
   const announcement = document.querySelector("#announcement");
-  const narrow = window.matchMedia("(max-width: 430px)");
   let searchVersion = 0;
   let selectedPlace = null;
 
@@ -140,14 +139,6 @@ function addMapRestaurantSearch() {
     }
   });
 
-  function orientResults(search) {
-    search.setAttribute("orientation", narrow.matches ? "horizontal" : "vertical");
-  }
-
-  narrow.addEventListener("change", () => {
-    if (results.firstElementChild) orientResults(results.firstElementChild);
-  });
-
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const query = queryInput.value.trim();
@@ -166,7 +157,7 @@ function addMapRestaurantSearch() {
     try {
       const search = await googleRestaurantSearch(query, { includePreview: true });
       if (version !== searchVersion) return;
-      orientResults(search);
+      search.setAttribute("orientation", "horizontal");
       search.addEventListener("gmp-load", () => {
         if (version !== searchVersion) return;
         const places = search.places || [];

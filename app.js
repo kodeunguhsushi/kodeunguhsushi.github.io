@@ -312,16 +312,6 @@ function setGoogleReviewPlace(id, location, name) {
     : "후기를 올리면 지도에 표시돼요.";
 }
 
-function orientRestaurantResults() {
-  const search = restaurantResults.firstElementChild;
-  const width = restaurantResults.clientWidth;
-  if (!search || !width) return;
-  const orientation = width < 360 ? "horizontal" : "vertical";
-  if (search.getAttribute("orientation") !== orientation) search.setAttribute("orientation", orientation);
-}
-
-new ResizeObserver(orientRestaurantResults).observe(restaurantResults);
-
 async function searchRestaurants() {
   clearRestaurantResults();
   const query = restaurantInput.value.trim();
@@ -353,9 +343,9 @@ async function searchRestaurants() {
       restaurantSelection.hidden = false;
       restaurantInput.focus();
     });
+    search.setAttribute("orientation", "horizontal");
     restaurantResults.append(search);
     restaurantResults.hidden = false;
-    orientRestaurantResults();
   } catch {
     if (version === restaurantSearchVersion) restaurantSearchStatus.textContent = unavailable;
   }
