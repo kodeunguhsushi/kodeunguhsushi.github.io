@@ -22,13 +22,13 @@
   <link rel="preconnect" href="https://maps.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..900&amp;display=swap">
   <link rel="stylesheet" href="./maplibre-gl.css">
-  <link rel="stylesheet" href="./style.css?v=notification-feed">
+  <link rel="stylesheet" href="./style.css?v=heart-people">
   <script src="./kakao-maps.js" data-kakao-maps-key="9cca2c91d44d347af6a253d596c06b08" defer></script>
   <script src="./google-maps.js?v=map-search" data-google-maps-key="AIzaSyAsbT01iz8ZkPuL5cWgd87Yfi_LML6bKAY" data-google-map-id="b03e394f5cefa157fd13182b" defer></script>
   <script src="./profile-data.js?v=photo-100kb" defer></script>
   <script src="./community.js?v=notifications" defer></script>
   <script src="./notifications.js?v=notification-feed" defer></script>
-  <script src="./app.js?v=notifications" defer></script>
+  <script src="./app.js?v=heart-people" defer></script>
   <script src="./maplibre-gl.js" defer></script>
   <script src="./banner-map.js?v=mobile-layout" defer></script>
 </head>
@@ -392,6 +392,16 @@
       <div class="community-form-actions"><button class="primary" type="submit">댓글 올리기</button></div>
     </form>
   </dialog>
+  <dialog id="likes-dialog" aria-labelledby="likes-title">
+    <div class="dialog-head">
+      <h2 id="likes-title">좋아요</h2>
+      <button class="close" type="button" data-close="likes-dialog" aria-label="좋아요 목록 닫기" autofocus>×</button>
+    </div>
+    <label class="sr-only" for="likes-search">닉네임 검색</label>
+    <input type="search" id="likes-search" placeholder="닉네임 검색" autocomplete="off">
+    <ul id="likes-list" aria-label="좋아요를 누른 사람"></ul>
+    <p class="muted" id="likes-empty" role="status" hidden></p>
+  </dialog>
   <dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-description">
     <div class="dialog-head"><h2 id="delete-title"></h2></div>
     <p id="delete-description"></p>
@@ -485,7 +495,10 @@
           <span class="sr-only">별점 </span><span class="rating-value"></span>
         </p>
         <div class="review-actions">
-          <button class="review-like" type="button" aria-label="하트 0개" aria-pressed="false"><span class="heart-icon" aria-hidden="true"></span><span class="like-count">0</span></button>
+          <span class="heart-control" role="group" aria-label="후기 좋아요">
+            <button class="review-like" type="button" aria-label="후기에 하트" aria-pressed="false"><span class="heart-icon" aria-hidden="true"></span></button>
+            <button class="like-count" type="button" aria-haspopup="dialog" aria-controls="likes-dialog">0</button>
+          </span>
           <button class="comment-open" type="button" aria-label="댓글 달기, 댓글 0개" aria-expanded="false"><span class="comment-icon" aria-hidden="true"></span><span class="comment-count">0</span></button>
         </div>
         <p class="error review-action-error" role="alert"></p>
@@ -519,7 +532,10 @@
             <button class="comment-delete" type="button" hidden>댓글 삭제</button>
           </div>
         </div>
-        <button class="comment-like" type="button" aria-label="댓글 하트 0개" aria-pressed="false"><span class="heart-icon" aria-hidden="true"></span><span class="like-count">0</span></button>
+        <span class="heart-control comment-hearts" role="group" aria-label="댓글 좋아요">
+          <button class="comment-like" type="button" aria-label="댓글에 하트" aria-pressed="false"><span class="heart-icon" aria-hidden="true"></span></button>
+          <button class="like-count" type="button" aria-haspopup="dialog" aria-controls="likes-dialog">0</button>
+        </span>
       </div>
       <ul class="comment-replies" aria-label="답글" hidden></ul>
     </li>

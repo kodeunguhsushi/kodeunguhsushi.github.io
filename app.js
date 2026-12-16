@@ -95,6 +95,9 @@ const reviewTemplate = byId("review-template");
 const commentTemplate = byId("comment-template");
 const reviewDialog = byId("review-dialog");
 const photoDialog = byId("photo-dialog");
+const likesDialog = byId("likes-dialog");
+const likesSearch = byId("likes-search");
+const likesList = byId("likes-list");
 const photoGalleryTemplate = byId("photo-gallery-template");
 const deleteDialog = byId("delete-dialog");
 const reviewForm = byId("review-form");
@@ -137,6 +140,7 @@ let selectedReviewCategory = noReviewCategory;
 let editingReview = null;
 const reviewPlaceNames = new Map();
 let pendingDeletion = null;
+let likesTarget = null;
 
 function kakaoPlaceUrl(placeId) {
   return /^\d+$/.test(placeId) ? "https://place.map.kakao.com/" + placeId : "";
@@ -377,14 +381,14 @@ function isPendingMember(profile) {
   return profile.approval === "pending";
 }
 
-function hasAccount(account) {
+function hasAccount(account, state = saved) {
   if (Object.hasOwn(people, account)) return true;
-  return Object.hasOwn(saved.members || {}, account) && !isPendingMember(saved.members[account]);
+  return Object.hasOwn(state.members || {}, account) && !isPendingMember(state.members[account]);
 }
 
-function displayProfile(id) {
-  const original = Object.hasOwn(people, id) ? people[id] : saved.members?.[id] || { name: "참가자" };
-  const edited = saved.profiles?.[id];
+function displayProfile(id, state = saved) {
+  const original = Object.hasOwn(people, id) ? people[id] : state.members?.[id] || { name: "참가자" };
+  const edited = state.profiles?.[id];
   const profile = { ...original, ...edited };
   const initial = (!edited && original.initial) || Array.from(profile.name)[0];
   return { ...profile, initial };
@@ -784,17 +788,68 @@ photoDialog.addEventListener("close", () => {
   byId("photo-zoom").onclick = null;
 });
 
-function bindReviewHeart(button, reviewId, error, commentId = null) {
-  const count = button.querySelector(".like-count");
-  const label = commentId ? "댓글 하트" : "하트";
-  button.id = commentId ? `comment-heart-${reviewId}-${commentId}` : `review-heart-${reviewId}`;
-
-  function renderHeart() {
-    const likes = reviewLikes(saved, reviewId, commentId);
-    count.textContent = likes.length;
-    button.setAttribute("aria-label", `${label} ${likes.length}개`);
-    button.setAttribute("aria-pressed", String(likes.includes(activeAccount)));
+function filterLikedProfiles() {
+  const query = likesSearch.value.normalize("NFKC").trim().toLocaleLowerCase("ko-KR");
+  let matches = 0;
+  for (const row of likesList.children) {
+    row.hidden = !row.dataset.name.includes(query);
+    if (!row.hidden) matches++;
   }
+  const empty = byId("likes-empty");
+  empty.hidden = matches > 0;
+  empty.textContent = likesList.childElementCount ? "검색 결과가 없어요." : "아직 좋아요를 누른 사람이 없어요.";
+}
+
+function renderLikedProfiles(state) {
+  if (!likesTarget) return;
+  const ids = reviewLikes(state, likesTarget.reviewId, likesTarget.commentId).slice().reverse();
+  likesList.replaceChildren(...ids.map((id) => {
+    const profile = displayProfile(id, state);
+    const row = document.createElement("li");
+    row.dataset.name = profile.name.normalize("NFKC").toLocaleLowerCase("ko-KR");
+    const profileLink = document.createElement("a");
+    profileLink.className = "liked-profile";
+    if (hasAccount(id, state)) profileLink.href = reviewAuthorUrl(id);
+    const picture = document.createElement("span");
+    picture.setAttribute("aria-hidden", "true");
+    avatar(picture, profile);
+    const name = document.createElement("strong");
+    name.textContent = profile.name;
+    profileLink.append(picture, name);
+    row.append(profileLink);
+    return row;
+  }));
+  filterLikedProfiles();
+}
+
+likesSearch.addEventListener("input", filterLikedProfiles);
+likesDialog.addEventListener("close", () => {
+  if (!likesDialog.open) likesTarget = null;
+});
+
+function renderReviewHeart(control, state) {
+  const { reviewId, commentId } = control.dataset;
+  const likes = reviewLikes(state, reviewId, commentId);
+  const count = control.querySelector(".like-count");
+  const number = likes.length.toLocaleString("ko-KR");
+  count.textContent = number;
+  count.setAttribute("aria-label", `${commentId ? "댓글" : "후기"} 좋아요를 누른 사람 ${number}명 보기`);
+  control.querySelector("[aria-pressed]").setAttribute("aria-pressed", String(likes.includes(activeAccount)));
+}
+
+function bindReviewHeart(control, reviewId, error, commentId = null) {
+  control.dataset.reviewId = reviewId;
+  if (commentId) control.dataset.commentId = commentId;
+  const button = control.querySelector("[aria-pressed]");
+  button.id = commentId ? `comment-heart-${reviewId}-${commentId}` : `review-heart-${reviewId}`;
+  control.querySelector(".like-count").addEventListener("click", () => {
+    const state = readSaved();
+    likesTarget = { reviewId, commentId };
+    likesSearch.value = "";
+    renderReviewHeart(control, state);
+    renderLikedProfiles(state);
+    likesDialog.showModal();
+  });
 
   button.addEventListener("click", () => {
     const account = activeAccount;
@@ -826,9 +881,9 @@ function bindReviewHeart(button, reviewId, error, commentId = null) {
       error.textContent = "하트를 저장하지 못했어요. 다시 시도해 주세요.";
       return;
     }
-    renderHeart();
+    renderReviewHeart(control, saved);
   });
-  renderHeart();
+  renderReviewHeart(control, saved);
 }
 
 function commentAuthorName(author) {
@@ -836,7 +891,7 @@ function commentAuthorName(author) {
 }
 
 function setupReviewDiscussion(card, reviewId) {
-  const likeButton = card.querySelector(".review-like");
+  const reviewHearts = card.querySelector(".heart-control");
   const commentButton = card.querySelector(".comment-open");
   const commentCount = card.querySelector(".comment-count");
   const commentPanel = card.querySelector(".discussion");
@@ -894,7 +949,7 @@ function setupReviewDiscussion(card, reviewId) {
       row.classList.add("comment-deleted");
       row.querySelector(".comment-profile-link").hidden = true;
       row.querySelector(".comment-controls").hidden = true;
-      row.querySelector(".comment-like").hidden = true;
+      row.querySelector(".heart-control").hidden = true;
       text.textContent = "삭제된 댓글입니다.";
       return row;
     }
@@ -912,7 +967,7 @@ function setupReviewDiscussion(card, reviewId) {
       mention.hidden = false;
     }
     row.querySelector(".comment-reply").addEventListener("click", () => openComposer(comment.id));
-    bindReviewHeart(row.querySelector(".comment-like"), reviewId, error, comment.id);
+    bindReviewHeart(row.querySelector(".heart-control"), reviewId, error, comment.id);
     if (activeAccount && activeAccount === comment.author && !comment.example) {
       const remove = row.querySelector(".comment-delete");
       const isReply = Boolean(comment.parentId);
@@ -1023,7 +1078,7 @@ function setupReviewDiscussion(card, reviewId) {
     announce.textContent = replyTo ? "답글을 등록했어요." : "댓글을 등록했어요.";
   });
 
-  bindReviewHeart(likeButton, reviewId, error);
+  bindReviewHeart(reviewHearts, reviewId, error);
   renderComments();
   updateCommentPanel();
 }
@@ -1637,6 +1692,8 @@ window.addEventListener("storage", ({ key }) => {
   if (isCommunityPage) renderCommunity();
   if (isMyCommentsPage) renderMyComments();
   renderNotificationActivity(state);
+  for (const control of reviewList.querySelectorAll(".heart-control[data-review-id]")) renderReviewHeart(control, state);
+  if (likesDialog.open) renderLikedProfiles(state);
   if (accountDialog.open && !activeAccount) renderLoginOptions();
   if (accountDialog.open && activeAccount) renderProfileStats(accountProfile, state, activeAccount);
   if (!authorProfile.hidden) renderProfileStats(authorProfile, state, reviewAuthorId);
