@@ -270,14 +270,19 @@ function setupCommunity() {
       for (const { file } of attachments) photos.push(await makePhoto(file));
       comment = { id: crypto.randomUUID(), author, date: new Date().toISOString(), body, photos };
       saveChanges((state) => {
-        if (!communityTopics(state).some(({ id }) => id === topicId)) throw new Error("Topic no longer exists");
-        return {
+        const topic = communityTopics(state).find(({ id }) => id === topicId);
+        if (!topic) throw new Error("Topic no longer exists");
+        const updated = {
           ...state,
           communityComments: {
             ...state.communityComments,
             [topicId]: [...(state.communityComments?.[topicId] || []), comment],
           },
         };
+        return recordThreadNotification(updated, {
+          recipient: topic.author, actor: comment.author, source: "community", kind: "comment",
+          threadId: topicId, commentId: comment.id, date: comment.date,
+        });
       });
     } catch {
       error.textContent = comment

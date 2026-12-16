@@ -73,6 +73,7 @@ const isAuthorPage = !isManagementPage && !isReviewPage && reviewAuthorId !== nu
 const standaloneTab = !isManagementPage && !isReviewPage && !isAuthorPage ? pageUrl.searchParams.get("tab") : null;
 const isCommunityPage = standaloneTab === "community";
 const isMyCommentsPage = standaloneTab === "my-comments";
+const isNotificationsPage = standaloneTab === "notifications";
 let reviewView = pageUrl.searchParams.get("view") === "mine" ? "mine" : "all";
 let reviewLoginRequest = null;
 const mapReviewSignupKey = "godeungeo-map-review-signup";
@@ -82,7 +83,6 @@ const replyTargets = new Map();
 const byId = (id) => document.getElementById(id);
 const accountTrigger = byId("account-trigger");
 const myNavButton = byId("bottom-my");
-const headerAvatar = byId("account-avatar");
 const accountDialog = byId("account-dialog");
 const accountProfile = byId("account-profile-view");
 const authorProfile = byId("author-profile");
@@ -404,6 +404,7 @@ function renderProfileSummary(container, account, profile) {
 
 function saveChanges(update) {
   saved = updateSaved((state) => preserveTemperatureLevels(state, update(state)));
+  renderNotificationActivity(saved);
   if (!authorProfile.hidden) renderProfileStats(authorProfile, saved, reviewAuthorId);
   renderAuthorTemperatures(reviewList, saved);
 }
@@ -430,8 +431,8 @@ function withoutEntry(records, id) {
   return remaining;
 }
 
-function reviewExists(state, reviewId) {
-  return state.posts.some((review) => review.id === reviewId) || catalog.some((review) => review.id === reviewId);
+function findReview(state, reviewId) {
+  return state.posts.find((review) => review.id === reviewId) || catalog.find((review) => review.id === reviewId);
 }
 
 function savedReviewComments(state, reviewId) {
@@ -804,17 +805,22 @@ function bindReviewHeart(button, reviewId, error, commentId = null) {
     error.textContent = "";
     try {
       saveChanges((state) => {
-        if (!reviewExists(state, reviewId) ||
+        const review = findReview(state, reviewId);
+        if (!review ||
           (commentId && !reviewComments(state, reviewId).some((comment) => comment.id === commentId && !comment.deleted))) {
           throw new Error("Reaction target unavailable");
         }
         const previous = reviewLikes(state, reviewId, commentId);
-        const next = previous.includes(account) ? previous.filter((id) => id !== account) : [...previous, account];
+        const removed = previous.includes(account);
+        const next = removed ? previous.filter((id) => id !== account) : [...previous, account];
         if (commentId) {
           const reviewLikes = { ...state.commentLikes?.[reviewId], [commentId]: next };
           return { ...state, commentLikes: { ...state.commentLikes, [reviewId]: reviewLikes } };
         }
-        return { ...state, likes: { ...state.likes, [reviewId]: next } };
+        const updated = { ...state, likes: { ...state.likes, [reviewId]: next } };
+        return recordThreadNotification(updated, {
+          recipient: review.author, actor: account, source: "review", kind: "heart", threadId: reviewId,
+        }, removed);
       });
     } catch {
       error.textContent = "하트를 저장하지 못했어요. 다시 시도해 주세요.";
@@ -855,7 +861,7 @@ function setupReviewDiscussion(card, reviewId) {
       saveChanges((state) => {
         const current = savedReviewComments(state, reviewId);
         const target = current.find((entry) => entry.id === comment.id);
-        if (!activeAccount || !target || target.deleted || target.author !== activeAccount || !reviewExists(state, reviewId)) {
+        if (!activeAccount || !target || target.deleted || target.author !== activeAccount || !findReview(state, reviewId)) {
           throw new Error("Comment unavailable");
         }
         const parents = new Set(current.filter((entry) => !entry.deleted && entry.id !== target.id).map((entry) => entry.parentId));
@@ -991,14 +997,19 @@ function setupReviewDiscussion(card, reviewId) {
     }
     try {
       saveChanges((state) => {
-        if (!reviewExists(state, reviewId) ||
+        const review = findReview(state, reviewId);
+        if (!review ||
           (replyTo && !reviewComments(state, reviewId).some((entry) => entry.id === replyTo.id && !entry.deleted))) {
           throw new Error("Reply target unavailable");
         }
-        return {
+        const updated = {
           ...state,
           comments: { ...state.comments, [reviewId]: [...(state.comments?.[reviewId] || []), comment] },
         };
+        return recordThreadNotification(updated, {
+          recipient: review.author, actor: comment.author, source: "review", kind: "comment",
+          threadId: reviewId, commentId: comment.id, date: comment.date,
+        });
       });
     } catch {
       commentError.textContent = "댓글을 저장하지 못했어요. 다시 시도해 주세요.";
@@ -1280,17 +1291,8 @@ function render() {
   const staff = activeAccount === "crew";
   const canWrite = signedIn && !staff;
   byId("manage-link").hidden = !canManageMembers();
-  byId("login-label").hidden = signedIn;
-  headerAvatar.hidden = !signedIn;
-  accountTrigger.classList.toggle("signed-in", signedIn);
-  if (signedIn) {
-    const profile = displayProfile(activeAccount);
-    avatar(headerAvatar, profile);
-    accountTrigger.setAttribute("aria-label", profile.name + " 프로필 열기");
-  } else {
-    accountTrigger.setAttribute("aria-label", "로그인");
-    headerAvatar.replaceChildren();
-  }
+  accountTrigger.hidden = signedIn;
+  renderNotificationActivity(saved);
   byId("edit-profile").hidden = !canWrite;
   if (isManagementPage) {
     renderMemberManagement();
@@ -1300,6 +1302,7 @@ function render() {
     renderMyComments();
     return;
   }
+  if (isNotificationsPage) return;
   const allReviews = [...saved.posts, ...catalog];
   if (isReviewPage) {
     renderReviewPage(allReviews.find((review) => review.id === reviewPageId));
@@ -1348,7 +1351,7 @@ function clearProfilePreview() {
 
 byId("edit-profile").addEventListener("click", () => {
   accountDialog.close();
-  accountTrigger.focus();
+  myNavButton.focus();
   profileForm.reset();
   profileNameInput.value = displayProfile(activeAccount).name;
   profileError.textContent = "";
@@ -1588,7 +1591,7 @@ function selectAccount(account) {
     return;
   }
   const target = account && request && byId(`review-${request.reviewId}`)?.querySelector(request.target);
-  (target || accountTrigger).focus();
+  (target || (account ? myNavButton : accountTrigger)).focus();
 }
 
 accountTrigger.addEventListener("click", () => openAccountDialog());
@@ -1596,6 +1599,7 @@ myNavButton.addEventListener("click", () => openAccountDialog({ showProfileAfter
 accountDialog.addEventListener("close", () => myNavButton.setAttribute("aria-expanded", String(accountDialog.open)));
 byId("management-login").addEventListener("click", () => openAccountDialog());
 byId("my-comments-login").addEventListener("click", () => openAccountDialog());
+byId("notifications-login").addEventListener("click", () => openAccountDialog());
 signOut.addEventListener("click", () => selectAccount(null));
 byId("account-login-view").querySelector(".join-link").addEventListener("click", () => {
   if (!reviewLoginRequest?.place) return;
@@ -1617,7 +1621,7 @@ function setReviewView(view) {
 
 reviewViewButtons.forEach((button) => button.addEventListener("click", () => setReviewView(button.dataset.view)));
 byId("profile-my-reviews").addEventListener("click", (event) => {
-  if (isReviewPage || isAuthorPage || isManagementPage || isCommunityPage || isMyCommentsPage || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  if (isReviewPage || isAuthorPage || isManagementPage || isCommunityPage || isMyCommentsPage || isNotificationsPage || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
   accountDialog.close();
   setReviewView("mine");
@@ -1632,6 +1636,7 @@ window.addEventListener("storage", ({ key }) => {
   if (isManagementPage) renderMemberManagement();
   if (isCommunityPage) renderCommunity();
   if (isMyCommentsPage) renderMyComments();
+  renderNotificationActivity(state);
   if (accountDialog.open && !activeAccount) renderLoginOptions();
   if (accountDialog.open && activeAccount) renderProfileStats(accountProfile, state, activeAccount);
   if (!authorProfile.hidden) renderProfileStats(authorProfile, state, reviewAuthorId);
@@ -1743,7 +1748,7 @@ reviewDialog.addEventListener("cancel", (event) => {
 });
 
 function takeSignupPlace() {
-  if (isReviewPage || isAuthorPage || isManagementPage || isCommunityPage || isMyCommentsPage) return null;
+  if (isReviewPage || isAuthorPage || isManagementPage || isCommunityPage || isMyCommentsPage || isNotificationsPage) return null;
   try {
     const place = JSON.parse(sessionStorage.getItem(mapReviewSignupKey));
     sessionStorage.removeItem(mapReviewSignupKey);
@@ -1759,7 +1764,15 @@ if (isManagementPage) {
   byId("member-management").hidden = false;
   document.title = "회원 관리 · 고등어봉초밥";
 }
-if (isManagementPage || isAuthorPage || isCommunityPage || isMyCommentsPage) byId("bottom-feed").removeAttribute("aria-current");
+if (isManagementPage || isAuthorPage || isCommunityPage || isMyCommentsPage || isNotificationsPage) byId("bottom-feed").removeAttribute("aria-current");
+if (isNotificationsPage) {
+  byId("site-hero").hidden = true;
+  byId("review-sample-note").hidden = true;
+  byId("reviews").hidden = true;
+  byId("notifications").hidden = false;
+  byId("bottom-notifications").setAttribute("aria-current", "page");
+  document.title = "알림 · 고등어봉초밥";
+}
 if (isMyCommentsPage) {
   byId("site-hero").hidden = true;
   byId("review-sample-note").hidden = true;
