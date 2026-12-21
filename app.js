@@ -25,6 +25,16 @@ const profileTemperatureBands = [
 let saved = readSaved();
 let activeAccount = null;
 let managerAccount = null;
+const accountAccessReady = profileDataReady.then(async (ready) => {
+  if (!ready) return false;
+  saved = readSaved();
+  const accounts = Object.keys(saved.members || {});
+  const matches = await Promise.all(accounts.map(isManagerProfileId));
+  managerAccount = accounts[matches.indexOf(true)] || null;
+  const account = readSignIn();
+  activeAccount = hasAccount(account) ? account : null;
+  return true;
+}).catch(() => false);
 
 const pageUrl = new URL(window.location.href);
 const isManagementPage = pageUrl.searchParams.get("manage") === "1";
@@ -1184,15 +1194,6 @@ function canManageMembers() {
   return managerAccount !== null && activeAccount === managerAccount;
 }
 
-async function identifyManager(account) {
-  if (!crypto.subtle || !await isManagerProfileId(account)) return;
-  managerAccount = account;
-  if (activeAccount !== account) return;
-  byId("manage-link").hidden = false;
-  if (isManagementPage) renderMemberManagement();
-  if (isCommunityPage) renderCommunity();
-}
-
 function approveMember(account) {
   if (!canManageMembers()) return;
   const status = byId("management-status");
@@ -1219,7 +1220,10 @@ function renderMemberManagement() {
   const activityTable = byId("member-activity");
   byId("management-content").hidden = !canManage;
   byId("management-access").hidden = canManage;
-  byId("management-login").hidden = Boolean(activeAccount);
+  byId("management-login").hidden = Boolean(activeAccount) || !managerAccount;
+  byId("management-access-note").textContent = managerAccount
+    ? "관리자 계정으로 로그인해 주세요."
+    : "이 브라우저에 등록된 관리자 프로필이 없어요.";
   if (!canManage) {
     pendingList.replaceChildren();
     activityTable.replaceChildren();
@@ -1518,7 +1522,7 @@ document.querySelectorAll("[data-close]").forEach((button) => {
   button.addEventListener("click", () => byId(button.dataset.close).close());
 });
 async function openAccountDialog(request = null) {
-  await profileDataReady;
+  if (!await accountAccessReady) return;
   saved = readSaved();
   reviewLoginRequest = request;
   const signedIn = Boolean(activeAccount);
@@ -1535,10 +1539,12 @@ async function openAccountDialog(request = null) {
 }
 
 function renderLoginOptions() {
-  const members = Object.entries(saved.members || {});
-  byId("account-pending-note").hidden = !members.some(([, profile]) => isPendingMember(profile));
+  const members = Object.entries(saved.members || {}).filter(([id]) => id !== managerAccount);
+  const hasPending = members.some(([, profile]) => isPendingMember(profile));
   const accounts = members.filter(([, profile]) => !isPendingMember(profile)).map(([id]) => id);
-  byId("account-empty-note").hidden = members.length > 0;
+  byId("account-login-note").hidden = accounts.length === 0;
+  byId("account-pending-note").hidden = !hasPending;
+  byId("account-empty-note").hidden = accounts.length > 0 || hasPending;
   accountList.replaceChildren(...accounts.map((account) => {
     const option = accountOptionTemplate.content.firstElementChild.cloneNode(true);
     const profile = displayProfile(account);
@@ -1549,9 +1555,9 @@ function renderLoginOptions() {
   }));
 }
 
-function selectAccount(account) {
+function selectAccount(account, asManager = false) {
   saved = readSaved();
-  if (account && !hasAccount(account)) {
+  if (account && (!hasAccount(account) || (account === managerAccount) !== asManager || (asManager && !isManagementPage))) {
     renderLoginOptions();
     return;
   }
@@ -1562,7 +1568,6 @@ function selectAccount(account) {
   storeSignIn(account);
   accountDialog.close();
   render();
-  identifyManager(account);
   const place = account && (request?.place || takeSignupPlace());
   if (place) {
     openReviewForm(null, place);
@@ -1588,7 +1593,9 @@ function selectAccount(account) {
 accountTrigger.addEventListener("click", () => openAccountDialog());
 myNavButton.addEventListener("click", () => openAccountDialog({ showProfileAfterLogin: true }));
 accountDialog.addEventListener("close", () => myNavButton.setAttribute("aria-expanded", String(accountDialog.open)));
-byId("management-login").addEventListener("click", () => openAccountDialog());
+byId("management-login").addEventListener("click", () => {
+  if (managerAccount && !activeAccount) selectAccount(managerAccount, true);
+});
 byId("my-comments-login").addEventListener("click", () => openAccountDialog());
 byId("notifications-login").addEventListener("click", () => openAccountDialog());
 signOut.addEventListener("click", () => selectAccount(null));
@@ -1799,13 +1806,9 @@ if (isReviewPage) {
   byId("reviews").classList.add("review-page");
   byId("review-section-head").classList.add("sr-only");
 }
-profileDataReady.then((ready) => {
-  saved = readSaved();
-  const account = readSignIn();
-  activeAccount = ready && hasAccount(account) ? account : null;
+accountAccessReady.then((ready) => {
   byId("storage-status").hidden = ready;
   render();
-  identifyManager(activeAccount);
   if (isCommunityPage) focusLinkedCommunityComment();
   if (isReviewPage && pageUrl.hash.startsWith("#comment-")) {
     document.querySelector(".comment-item:target")?.scrollIntoView({ block: "center" });
