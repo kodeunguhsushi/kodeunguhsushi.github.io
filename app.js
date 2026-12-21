@@ -1914,8 +1914,15 @@ async function refreshWhenVisible() {
 document.addEventListener("visibilitychange", refreshWhenVisible);
 window.addEventListener("pageshow", ({ persisted }) => { if (persisted) refreshWhenVisible(); });
 
-if (pageUrl.searchParams.get("login") === "1") {
+const loginEntry = pageUrl.searchParams.get("login");
+if (loginEntry === "1" || (isManagementPage && loginEntry === "admin")) {
   pageUrl.searchParams.delete("login");
   history.replaceState(null, "", pageUrl);
-  openAccountDialog();
+  if (loginEntry === "admin") {
+    accountAccessReady.then((ready) => {
+      if (ready) showAdminLogin();
+    });
+  } else {
+    openAccountDialog();
+  }
 }
