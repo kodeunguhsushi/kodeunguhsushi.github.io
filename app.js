@@ -1573,6 +1573,11 @@ memberLoginForm.addEventListener("submit", async (event) => {
   try {
     if (sharedAccount) await cloudMembers.signOut();
     const result = await cloudMembers.signIn(name, month, day);
+    if (result === "admin_verification") {
+      accountDialog.close();
+      showAdminLogin(true);
+      return;
+    }
     if (result !== "ok") {
       showMemberLoginError(result === "limited"
         ? "시도가 많아요. 잠시 후 다시 시도해 주세요."
@@ -1631,7 +1636,18 @@ accountTrigger.addEventListener("click", () => openAccountDialog());
 returningMember.addEventListener("click", () => setReturningMembersVisible(memberLoginForm.hidden));
 myNavButton.addEventListener("click", () => openAccountDialog({ showProfileAfterLogin: true }));
 accountDialog.addEventListener("close", () => myNavButton.setAttribute("aria-expanded", String(accountDialog.open)));
-byId("management-login").addEventListener("click", () => byId("admin-login-dialog").showModal());
+function showAdminLogin(fromMemberForm = false) {
+  if (sharedAdmin && activeAccount === managerAccount) {
+    if (!isManagementPage) location.assign("./?manage=1");
+    return;
+  }
+  byId("admin-login-prompt").hidden = !fromMemberForm;
+  byId("admin-login-error").hidden = true;
+  byId("admin-login-form").reset();
+  byId("admin-login-dialog").showModal();
+}
+
+byId("management-login").addEventListener("click", () => showAdminLogin());
 byId("admin-login-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = event.currentTarget;
@@ -1650,6 +1666,10 @@ byId("admin-login-form").addEventListener("submit", async (event) => {
     }
     form.reset();
     byId("admin-login-dialog").close();
+    if (!isManagementPage) {
+      location.assign("./?manage=1");
+      return;
+    }
     finishSignIn(sharedAccount);
   } catch {
     error.textContent = "관리자 계정으로 로그인하지 못했어요. 이메일과 비밀번호를 확인해 주세요.";

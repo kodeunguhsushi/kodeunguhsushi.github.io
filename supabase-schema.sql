@@ -207,9 +207,11 @@ begin
 
   select b.user_id into found_id from sushi_private.birthdays b
     where b.login_name = normalize(lower(btrim(p_name)), NFC)
-      and b.birth_month = p_month and b.birth_day = p_day
-      and not exists (select 1 from sushi_private.administrator a where a.user_id = b.user_id);
+      and b.birth_month = p_month and b.birth_day = p_day;
   if found_id is null then return 'invalid'; end if;
+  if exists (select 1 from sushi_private.administrator where user_id = found_id) then
+    return 'admin_verification';
+  end if;
 
   insert into sushi_private.member_sessions values (device_id, found_id)
     on conflict (device_uid) do nothing;
