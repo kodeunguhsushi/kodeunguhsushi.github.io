@@ -7,6 +7,7 @@ const imageTypes = ["image/jpeg", "image/png", "image/webp"];
 const maxPhotoUploadMB = 20;
 const maxImageBytes = maxPhotoUploadMB * 1024 * 1024;
 const maxStoredPhotoBytes = 100_000;
+const daysInMonth = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 const unsupportedPhotoMessage = `${maxPhotoUploadMB}MB 이하의 JPG, PNG, WebP 사진을 선택해 주세요.`;
 let supportsWebPEncoding;
 
@@ -97,6 +98,34 @@ async function clearTestProfileData() {
 }
 
 const profileDataReady = clearTestProfileData().then(() => true, () => false);
+
+function setupBirthdaySelectors(monthSelect, daySelect) {
+  for (let month = 1; month <= 12; month++) {
+    monthSelect.add(new Option(`${month}월`, String(month)));
+  }
+
+  function updateDays() {
+    const previous = daySelect.value;
+    const lastDay = daysInMonth[Number(monthSelect.value) - 1] || 0;
+    daySelect.options.length = 1;
+    for (let day = 1; day <= lastDay; day++) {
+      daySelect.add(new Option(`${day}일`, String(day)));
+    }
+    daySelect.value = Number(previous) <= lastDay ? previous : "";
+    daySelect.disabled = lastDay === 0;
+  }
+
+  monthSelect.addEventListener("change", updateDays);
+  updateDays();
+  return updateDays;
+}
+
+function matchesMemberLogin(profile, name, month, day) {
+  const signupName = profile.signupName ?? profile.name;
+  return signupName?.normalize() === name.normalize()
+    && Number(profile.birthday?.month) === month
+    && Number(profile.birthday?.day) === day;
+}
 
 function avatar(element, profile, size = "") {
   element.className = ["avatar", size, profile.color].filter(Boolean).join(" ");

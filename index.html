@@ -22,13 +22,13 @@
   <link rel="preconnect" href="https://maps.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..900&amp;display=swap">
   <link rel="stylesheet" href="./maplibre-gl.css">
-  <link rel="stylesheet" href="./style.css?v=community-deletion">
+  <link rel="stylesheet" href="./style.css?v=member-login">
   <script src="./kakao-maps.js" data-kakao-maps-key="9cca2c91d44d347af6a253d596c06b08" defer></script>
   <script src="./google-maps.js?v=map-search" data-google-maps-key="AIzaSyAsbT01iz8ZkPuL5cWgd87Yfi_LML6bKAY" data-google-map-id="b03e394f5cefa157fd13182b" defer></script>
-  <script src="./profile-data.js?v=persistent-login" defer></script>
+  <script src="./profile-data.js?v=member-login" defer></script>
   <script src="./community.js?v=launch-cleanup" defer></script>
   <script src="./notifications.js?v=launch-cleanup" defer></script>
-  <script src="./app.js?v=returning-member" defer></script>
+  <script src="./app.js?v=member-login" defer></script>
   <script src="./maplibre-gl.js" defer></script>
   <script src="./banner-map.js?v=launch-cleanup" defer></script>
 </head>
@@ -239,12 +239,23 @@
         <a class="primary join-link" href="./join.html">신규 가입</a>
         <button type="button" class="secondary" id="returning-member" aria-expanded="false" aria-controls="account-returning-members">이미 회원</button>
       </div>
-      <div id="account-returning-members" hidden>
-        <p class="muted" id="account-login-note" hidden>사용할 참가자 프로필을 선택해 주세요.</p>
-        <p class="muted" id="account-empty-note" hidden>이 브라우저에 로그인할 참가자 프로필이 없어요.</p>
-        <p id="account-pending-note" class="muted" hidden>가입 승인 대기 중인 프로필은 관리자 승인 후 로그인할 수 있어요.</p>
-        <div class="account-list" id="account-list"></div>
-      </div>
+      <form class="member-login" id="account-returning-members" hidden>
+        <div>
+          <label for="member-login-name">가입 당시 이름</label>
+          <input id="member-login-name" autocomplete="username" maxlength="24" placeholder="가입할 때 입력한 닉네임" required>
+        </div>
+        <fieldset class="join-birthday">
+          <legend>생일</legend>
+          <div class="join-birthday-fields">
+            <label class="sr-only" for="member-login-month">생일 월</label>
+            <select id="member-login-month" autocomplete="bday-month" required><option value="">월</option></select>
+            <label class="sr-only" for="member-login-day">생일 일</label>
+            <select id="member-login-day" autocomplete="bday-day" required disabled><option value="">일</option></select>
+          </div>
+        </fieldset>
+        <p class="error" id="member-login-error" role="alert" hidden></p>
+        <button class="primary" type="submit">로그인</button>
+      </form>
     </div>
     <div id="account-profile-view" hidden>
       <div class="profile-identity">
@@ -274,9 +285,6 @@
       </div>
     </div>
   </dialog>
-  <template id="account-option-template">
-    <button type="button" class="account-option"><span class="avatar mini" aria-hidden="true"></span><span class="account-name"></span></button>
-  </template>
   <dialog id="profile-dialog" aria-labelledby="profile-edit-title">
     <form id="profile-form">
       <div class="dialog-head">

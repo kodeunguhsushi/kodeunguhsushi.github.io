@@ -58,10 +58,14 @@ const myNavButton = byId("bottom-my");
 const accountDialog = byId("account-dialog");
 const accountProfile = byId("account-profile-view");
 const authorProfile = byId("author-profile");
-const accountList = byId("account-list");
+const accountError = byId("account-error");
 const returningMember = byId("returning-member");
-const returningMemberPanel = byId("account-returning-members");
-const accountOptionTemplate = byId("account-option-template");
+const memberLoginForm = byId("account-returning-members");
+const memberLoginName = byId("member-login-name");
+const memberLoginMonth = byId("member-login-month");
+const memberLoginDay = byId("member-login-day");
+const memberLoginError = byId("member-login-error");
+const updateMemberLoginDays = setupBirthdaySelectors(memberLoginMonth, memberLoginDay);
 const signOut = byId("sign-out");
 const reviewViewButtons = [...document.querySelectorAll("[data-view]")];
 const reviewList = byId("review-list");
@@ -1400,10 +1404,11 @@ profileForm.addEventListener("submit", async (event) => {
     close.disabled = false;
   }
   try {
-    saveChanges((state) => ({
-      ...state,
-      members: { ...state.members, [owner]: { ...state.members?.[owner], name, photo } },
-    }));
+    saveChanges((state) => {
+      const member = state.members[owner];
+      const profile = { ...member, signupName: member.signupName ?? member.name, name, photo };
+      return { ...state, members: { ...state.members, [owner]: profile } };
+    });
   } catch {
     profileError.textContent = "브라우저에 프로필을 저장하지 못했습니다.";
     return;
@@ -1527,7 +1532,7 @@ async function openAccountDialog(request = null) {
   if (!await accountAccessReady) return;
   saved = readSaved();
   reviewLoginRequest = request;
-  byId("account-error").hidden = true;
+  accountError.hidden = true;
   const signedIn = Boolean(activeAccount);
   byId("account-title").textContent = signedIn ? "내 프로필" : "로그인";
   byId("account-login-view").hidden = signedIn;
@@ -1535,6 +1540,8 @@ async function openAccountDialog(request = null) {
   if (signedIn) {
     renderProfileSummary(accountProfile, activeAccount, displayProfile(activeAccount));
   } else {
+    memberLoginForm.reset();
+    updateMemberLoginDays();
     setReturningMembersVisible(false);
   }
   accountDialog.showModal();
@@ -1542,40 +1549,62 @@ async function openAccountDialog(request = null) {
 }
 
 function setReturningMembersVisible(visible) {
-  if (visible) renderLoginOptions();
-  returningMemberPanel.hidden = !visible;
+  memberLoginForm.hidden = !visible;
   returningMember.setAttribute("aria-expanded", String(visible));
+  memberLoginError.hidden = true;
+  accountError.hidden = true;
+  if (visible) memberLoginName.focus();
 }
 
-function renderLoginOptions() {
-  const members = Object.entries(saved.members || {}).filter(([id]) => id !== managerAccount);
-  const hasPending = members.some(([, profile]) => isPendingMember(profile));
-  const accounts = members.filter(([, profile]) => !isPendingMember(profile)).map(([id]) => id);
-  byId("account-login-note").hidden = accounts.length === 0;
-  byId("account-pending-note").hidden = !hasPending;
-  byId("account-empty-note").hidden = accounts.length > 0 || hasPending;
-  accountList.replaceChildren(...accounts.map((account) => {
-    const option = accountOptionTemplate.content.firstElementChild.cloneNode(true);
-    const profile = displayProfile(account);
-    avatar(option.querySelector(".avatar"), profile, "mini");
-    option.querySelector(".account-name").textContent = profile.name;
-    option.addEventListener("click", () => selectAccount(account));
-    return option;
-  }));
+function showMemberLoginError(message) {
+  memberLoginError.hidden = false;
+  memberLoginError.textContent = message;
 }
+
+memberLoginForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const name = memberLoginName.value.trim();
+  const month = Number(memberLoginMonth.value);
+  const day = Number(memberLoginDay.value);
+  if (!name) {
+    showMemberLoginError("가입할 때 입력한 이름을 적어 주세요.");
+    memberLoginName.focus();
+    return;
+  }
+  const matches = Object.entries(readSaved().members || {}).filter(([id, profile]) =>
+    id !== managerAccount && matchesMemberLogin(profile, name, month, day));
+  if (matches.length !== 1) {
+    const message = matches.length
+      ? "가입 정보가 같은 프로필이 여러 개 있어요. 관리자에게 문의해 주세요."
+      : "가입 정보를 찾지 못했어요. 가입할 때 사용한 브라우저와 이름, 생일을 확인해 주세요.";
+    showMemberLoginError(message);
+    return;
+  }
+  const [account, profile] = matches[0];
+  if (isPendingMember(profile)) {
+    showMemberLoginError("가입 승인 대기 중이에요. 관리자 승인 후 로그인할 수 있어요.");
+    return;
+  }
+  memberLoginError.hidden = true;
+  selectAccount(account);
+});
+
+memberLoginForm.addEventListener("input", () => {
+  memberLoginError.hidden = true;
+  accountError.hidden = true;
+});
 
 function selectAccount(account, asManager = false) {
   saved = readSaved();
   if (account && (!hasAccount(account) || (account === managerAccount) !== asManager || (asManager && !isManagementPage))) {
-    renderLoginOptions();
+    if (!asManager && accountDialog.open) showMemberLoginError("로그인할 수 없어요. 가입 정보를 확인해 주세요.");
     return;
   }
   const request = reviewLoginRequest;
   if (!storeSignIn(account)) {
     if (accountDialog.open) {
-      const error = byId("account-error");
-      error.textContent = "로그인 상태를 저장하지 못했어요. 브라우저 저장 공간을 확인해 주세요.";
-      error.hidden = false;
+      accountError.textContent = "로그인 상태를 저장하지 못했어요. 브라우저 저장 공간을 확인해 주세요.";
+      accountError.hidden = false;
     } else {
       byId("storage-status").hidden = false;
     }
@@ -1609,7 +1638,7 @@ function selectAccount(account, asManager = false) {
 }
 
 accountTrigger.addEventListener("click", () => openAccountDialog());
-returningMember.addEventListener("click", () => setReturningMembersVisible(returningMemberPanel.hidden));
+returningMember.addEventListener("click", () => setReturningMembersVisible(memberLoginForm.hidden));
 myNavButton.addEventListener("click", () => openAccountDialog({ showProfileAfterLogin: true }));
 accountDialog.addEventListener("close", () => myNavButton.setAttribute("aria-expanded", String(accountDialog.open)));
 byId("management-login").addEventListener("click", () => {
@@ -1660,7 +1689,6 @@ window.addEventListener("storage", ({ key }) => {
   renderNotificationActivity(state);
   for (const control of reviewList.querySelectorAll(".heart-control[data-review-id]")) renderReviewHeart(control, state);
   if (likesDialog.open) renderLikedProfiles(state);
-  if (accountDialog.open && !activeAccount) renderLoginOptions();
   if (accountDialog.open && activeAccount) renderProfileStats(accountProfile, state, activeAccount);
   if (!authorProfile.hidden) renderProfileStats(authorProfile, state, reviewAuthorId);
   renderAuthorTemperatures(reviewList, state);

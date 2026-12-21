@@ -8,23 +8,8 @@ const joinDay = document.querySelector("#join-day");
 const joinPreview = document.querySelector("#join-preview");
 const joinError = document.querySelector("#join-error");
 const joinSubmit = document.querySelector("#join-submit");
-const daysInMonth = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 let photoPreviewUrl = "";
-
-for (let month = 1; month <= 12; month++) {
-  joinMonth.add(new Option(`${month}월`, String(month)));
-}
-
-function updateDays() {
-  const previous = joinDay.value;
-  const lastDay = daysInMonth[Number(joinMonth.value) - 1] || 0;
-  joinDay.options.length = 1;
-  for (let day = 1; day <= lastDay; day++) {
-    joinDay.add(new Option(`${day}일`, String(day)));
-  }
-  joinDay.value = Number(previous) <= lastDay ? previous : "";
-  joinDay.disabled = lastDay === 0;
-}
+setupBirthdaySelectors(joinMonth, joinDay);
 
 function updateJoinPreview() {
   const initial = Array.from(joinName.value.trim())[0] || "";
@@ -33,7 +18,6 @@ function updateJoinPreview() {
   joinPhotoCount.textContent = photoPreviewUrl ? "1/1" : "0/1";
 }
 
-joinMonth.addEventListener("change", updateDays);
 joinName.addEventListener("input", updateJoinPreview);
 joinPhoto.addEventListener("change", () => {
   if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);
@@ -83,11 +67,18 @@ joinForm.addEventListener("submit", async (event) => {
 
   const account = "member-" + crypto.randomUUID();
   try {
+    if (Object.values(readSaved().members || {}).some((profile) => matchesMemberLogin(profile, name, month, day))) {
+      joinError.textContent = "이미 같은 닉네임과 생일로 가입한 프로필이 있어요. 기존 프로필로 로그인하거나 다른 닉네임을 입력해 주세요.";
+      joinFields.disabled = false;
+      joinSubmit.disabled = false;
+      joinName.focus();
+      return;
+    }
     updateSaved((state) => ({
       ...state,
       members: {
         ...state.members,
-        [account]: { name, photo, birthday: { month, day }, approval: "pending", requestedAt: new Date().toISOString() },
+        [account]: { name, signupName: name, photo, birthday: { month, day }, approval: "pending", requestedAt: new Date().toISOString() },
       },
     }));
   } catch {
@@ -103,7 +94,6 @@ joinForm.addEventListener("submit", async (event) => {
   document.querySelector("#join-complete a").focus();
 });
 
-updateDays();
 updateJoinPreview();
 profileDataReady.then((ready) => {
   joinSubmit.disabled = !ready;
