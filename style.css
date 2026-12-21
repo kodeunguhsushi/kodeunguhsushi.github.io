@@ -268,6 +268,11 @@ h2 { font-size: 1.35rem; line-height: 1.24; letter-spacing: -.045em; }
 dialog { border: 1px solid var(--rule); border-radius: 18px; width: min(calc(var(--app-width) - 28px), calc(100% - 28px)); background: var(--panel); color: var(--ink); padding: 16px; max-height: min(88dvh, 800px); }
 dialog::backdrop { background: #14213577; }
 #account-dialog { width: min(400px, calc(100% - 28px)); }
+.browser-guide { width: min(400px, calc(100% - 28px)); padding: 22px; }
+.browser-guide h2 { font-size: 1.2rem; line-height: 1.4; }
+.browser-guide p { margin-top: 10px; }
+.browser-guide-instructions { padding: 12px; border-radius: 10px; background: var(--accent-light); color: var(--accent-ink); font-size: .9rem; }
+.browser-guide-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 #likes-dialog { width: min(400px, calc(100% - 28px)); }
 #likes-search { min-height: 44px; background: var(--paper); }
 #likes-list { margin: 9px 0 0; padding: 0; list-style: none; }
