@@ -59,6 +59,8 @@ const accountDialog = byId("account-dialog");
 const accountProfile = byId("account-profile-view");
 const authorProfile = byId("author-profile");
 const accountList = byId("account-list");
+const returningMember = byId("returning-member");
+const returningMemberPanel = byId("account-returning-members");
 const accountOptionTemplate = byId("account-option-template");
 const signOut = byId("sign-out");
 const reviewViewButtons = [...document.querySelectorAll("[data-view]")];
@@ -1533,10 +1535,16 @@ async function openAccountDialog(request = null) {
   if (signedIn) {
     renderProfileSummary(accountProfile, activeAccount, displayProfile(activeAccount));
   } else {
-    renderLoginOptions();
+    setReturningMembersVisible(false);
   }
   accountDialog.showModal();
   myNavButton.setAttribute("aria-expanded", "true");
+}
+
+function setReturningMembersVisible(visible) {
+  if (visible) renderLoginOptions();
+  returningMemberPanel.hidden = !visible;
+  returningMember.setAttribute("aria-expanded", String(visible));
 }
 
 function renderLoginOptions() {
@@ -1601,6 +1609,7 @@ function selectAccount(account, asManager = false) {
 }
 
 accountTrigger.addEventListener("click", () => openAccountDialog());
+returningMember.addEventListener("click", () => setReturningMembersVisible(returningMemberPanel.hidden));
 myNavButton.addEventListener("click", () => openAccountDialog({ showProfileAfterLogin: true }));
 accountDialog.addEventListener("close", () => myNavButton.setAttribute("aria-expanded", String(accountDialog.open)));
 byId("management-login").addEventListener("click", () => {
