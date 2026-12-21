@@ -1571,8 +1571,8 @@ memberLoginForm.addEventListener("submit", (event) => {
     memberLoginName.focus();
     return;
   }
-  const matches = Object.entries(readSaved().members || {}).filter(([id, profile]) =>
-    id !== managerAccount && matchesMemberLogin(profile, name, month, day));
+  const matches = Object.entries(readSaved().members || {}).filter(([, profile]) =>
+    matchesMemberLogin(profile, name, month, day));
   if (matches.length !== 1) {
     const message = matches.length
       ? "가입 정보가 같은 프로필이 여러 개 있어요. 관리자에게 문의해 주세요."
@@ -1586,7 +1586,7 @@ memberLoginForm.addEventListener("submit", (event) => {
     return;
   }
   memberLoginError.hidden = true;
-  selectAccount(account);
+  selectAccount(account, account === managerAccount);
 });
 
 memberLoginForm.addEventListener("input", () => {
@@ -1596,8 +1596,8 @@ memberLoginForm.addEventListener("input", () => {
 
 function selectAccount(account, asManager = false) {
   saved = readSaved();
-  if (account && (!hasAccount(account) || (account === managerAccount) !== asManager || (asManager && !isManagementPage))) {
-    if (!asManager && accountDialog.open) showMemberLoginError("로그인할 수 없어요. 가입 정보를 확인해 주세요.");
+  if (account && (!hasAccount(account) || (account === managerAccount) !== asManager)) {
+    if (accountDialog.open) showMemberLoginError("로그인할 수 없어요. 가입 정보를 확인해 주세요.");
     return;
   }
   const request = reviewLoginRequest;
@@ -1642,7 +1642,7 @@ returningMember.addEventListener("click", () => setReturningMembersVisible(membe
 myNavButton.addEventListener("click", () => openAccountDialog({ showProfileAfterLogin: true }));
 accountDialog.addEventListener("close", () => myNavButton.setAttribute("aria-expanded", String(accountDialog.open)));
 byId("management-login").addEventListener("click", () => {
-  if (managerAccount && !activeAccount) selectAccount(managerAccount, true);
+  if (isManagementPage && managerAccount && !activeAccount) selectAccount(managerAccount, true);
 });
 byId("my-comments-login").addEventListener("click", () => openAccountDialog());
 byId("notifications-login").addEventListener("click", () => openAccountDialog());
