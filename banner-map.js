@@ -132,11 +132,7 @@ function addMapRestaurantSearch() {
   }
 
   writeReview.addEventListener("click", () => {
-    if (activeAccount === "crew") {
-      status.textContent = "후기를 작성하려면 참가자 프로필로 로그인해 주세요.";
-    } else if (selectedPlace) {
-      startMapReview(selectedPlace);
-    }
+    if (selectedPlace) startMapReview(selectedPlace);
   });
 
   form.addEventListener("submit", async (event) => {
@@ -716,6 +712,8 @@ async function startBannerMap() {
 }
 
 if (!bannerMapContainer.closest(".hero").hidden) {
-  addMapRestaurantSearch();
-  startBannerMap();
+  profileDataReady.then(() => {
+    addMapRestaurantSearch();
+    startBannerMap();
+  });
 }

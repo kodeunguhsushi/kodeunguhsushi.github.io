@@ -25,12 +25,12 @@
   <link rel="stylesheet" href="./style.css?v=community-deletion">
   <script src="./kakao-maps.js" data-kakao-maps-key="9cca2c91d44d347af6a253d596c06b08" defer></script>
   <script src="./google-maps.js?v=map-search" data-google-maps-key="AIzaSyAsbT01iz8ZkPuL5cWgd87Yfi_LML6bKAY" data-google-map-id="b03e394f5cefa157fd13182b" defer></script>
-  <script src="./profile-data.js?v=photo-100kb" defer></script>
-  <script src="./community.js?v=community-deletion" defer></script>
-  <script src="./notifications.js?v=notification-feed" defer></script>
-  <script src="./app.js?v=community-edit-controls" defer></script>
+  <script src="./profile-data.js?v=launch-cleanup" defer></script>
+  <script src="./community.js?v=launch-cleanup" defer></script>
+  <script src="./notifications.js?v=launch-cleanup" defer></script>
+  <script src="./app.js?v=launch-cleanup" defer></script>
   <script src="./maplibre-gl.js" defer></script>
-  <script src="./banner-map.js?v=mobile-layout" defer></script>
+  <script src="./banner-map.js?v=launch-cleanup" defer></script>
 </head>
 <body class="has-bottom-nav">
   <header class="top">
@@ -43,6 +43,7 @@
     </div>
   </header>
   <main>
+    <p class="frame error" id="storage-status" role="alert" hidden>브라우저에 저장된 프로필을 준비하지 못했어요. 저장 공간이나 사이트 설정을 확인한 후 새로고침해 주세요.</p>
     <section class="hero" id="site-hero" aria-labelledby="hero-title">
       <div class="frame hero-layout">
         <div class="hero-copy">
@@ -96,7 +97,7 @@
         <button class="primary" type="button" id="management-login">로그인</button>
       </div>
       <div id="management-content" hidden>
-        <p class="sample-note">이 브라우저에 저장된 가입 신청과 활동 기록을 관리하는 체험 화면이에요.</p>
+        <p class="sample-note">이 브라우저에 저장된 가입 신청과 활동 기록이에요.</p>
         <section class="management-card" aria-labelledby="pending-members-title">
           <div class="management-section-head">
             <h2 id="pending-members-title" tabindex="-1">승인 대기</h2>
@@ -127,7 +128,7 @@
     </section>
     <div class="frame review-area" id="review-area">
       <a class="review-page-back" id="review-page-back" href="./#reviews-title" hidden>← 전체 후기</a>
-      <p class="sample-note" id="review-sample-note">체험용 예시입니다. 후기, 사진, 하트와 댓글은 이 브라우저에만 저장됩니다.</p>
+      <p class="sample-note" id="review-sample-note">후기, 사진, 하트와 댓글은 이 브라우저에 저장돼요.</p>
       <section class="author-profile" id="author-profile" aria-labelledby="author-profile-name" hidden>
         <div class="profile-identity">
           <span class="avatar" aria-hidden="true"></span>
@@ -178,7 +179,7 @@
           <h3 id="community-archive-title">지난 발제</h3>
           <div id="community-past-topics"></div>
         </section>
-        <p class="sample-note community-sample-note">체험용입니다. 새 주제와 댓글은 이 브라우저에 저장됩니다.</p>
+        <p class="sample-note community-sample-note">발제와 댓글은 이 브라우저에 저장돼요.</p>
       </section>
       <section id="my-comments" aria-labelledby="my-comments-title" hidden>
         <div class="section-head">
@@ -234,6 +235,7 @@
     </div>
     <div id="account-login-view">
       <p class="muted">이 브라우저에서 사용할 프로필을 선택해 주세요.</p>
+      <p class="muted" id="account-empty-note" hidden>이 브라우저에 등록된 프로필이 없어요.</p>
       <p id="account-pending-note" class="muted" hidden>가입 승인 대기 중인 프로필은 관리자 승인 후 로그인할 수 있어요.</p>
       <div class="account-list" id="account-list"></div>
       <div class="account-actions"><a class="primary join-link" href="./join.html">신규 가입</a></div>

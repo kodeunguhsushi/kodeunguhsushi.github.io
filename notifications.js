@@ -21,7 +21,7 @@ function notificationEntries(state) {
   if (!activeAccount) return [];
   const records = state.activityNotifications?.[activeAccount] || [];
   if (!records.length) return [];
-  const reviews = new Map([...state.posts, ...catalog].map((review) => [review.id, review]));
+  const reviews = new Map(state.posts.map((review) => [review.id, review]));
   const topics = new Map(communityTopics(state).map((topic) => [topic.id, topic]));
   return records.flatMap((record) => {
     const { source, threadId, kind, commentId, actor } = record;

@@ -1,8 +1,3 @@
-const people = {
-  bom: { name: "보리", initial: "보", color: "" },
-  sol: { name: "노을", initial: "노", color: "solar" },
-  crew: { name: "리뷰 운영진", initial: "운", color: "staff" },
-};
 const presetReviewCategories = new Map([
   ["chicken", "치킨"],
   ["japanese", "일식"],
@@ -20,8 +15,6 @@ const noReviewCategory = "미분류";
 const defaultReviewCategory = "일식";
 const registerCategoryOption = "카테고리 등록";
 const maxReviewPhotos = 10;
-// Identifies the existing demo profile without storing its local account ID in the site source.
-const managerProfileHash = "oi4S0NLdskEFpOVpmZ74ZSYDXiGuhzgI7IerNDUmQes=";
 const baseProfileTemperatureTenths = 365;
 const heartsPerStoredTemperatureLevel = 5;
 const profileTemperatureBands = [
@@ -29,39 +22,8 @@ const profileTemperatureBands = [
   { upperBound: 500, heartsPerStep: 10 },
 ];
 
-const catalog = [
-  {
-    id: "demo-photo-upload", author: "crew", date: "2026-12-10T12:00:00+09:00",
-    restaurant: "사진 첨부 샘플",
-    body: "업로드할 때 압축한 사진 세 장입니다. 사진을 좌우로 넘기거나 눌러서 크게 볼 수 있어요.",
-    photos: [
-      "./sample-review-shower-hose.webp",
-      "./sample-review-hose-connection.webp",
-      "./sample-review-hose-removal.webp",
-    ],
-  },
-  {
-    id: "demo-bom", author: "bom", date: "2026-12-08T09:00:00+09:00",
-    restaurant: "모퉁이국수집",
-    title: "비 오는 날 생각나는 잔치국수",
-    body: "멸치 국물이 깔끔해서 마지막까지 따뜻하게 먹었어요. 혼자 점심 먹기 편했고, 다음엔 비빔국수도 먹어 보고 싶어요.",
-    photos: ["./noodles.jpg"],
-  },
-  {
-    id: "demo-sol", author: "sol", date: "2026-12-08T08:00:00+09:00",
-    restaurant: "다정한 저녁식당",
-    title: "밥 한 공기 금방 비우는 된장찌개",
-    body: "두부랑 애호박이 푸짐하게 들어 있었어요. 점심엔 손님이 많아서 둘이 조금 일찍 가니 바로 앉을 수 있었어요.",
-    photos: [],
-  },
-];
-const initialReplies = {
-  "demo-bom": ["혼자 점심 먹기 편한지 궁금했는데, 자리 이야기까지 남겨 주셔서 고마워요!"],
-  "demo-sol": ["점심에 가는 분들께 도움이 되겠어요. 방문 시간까지 알려 주셔서 감사합니다!"],
-};
 let saved = readSaved();
-const previousAccount = readSignIn();
-let activeAccount = hasAccount(previousAccount) ? previousAccount : null;
+let activeAccount = null;
 let managerAccount = null;
 
 const pageUrl = new URL(window.location.href);
@@ -76,7 +38,7 @@ const isMyCommentsPage = standaloneTab === "my-comments";
 const isNotificationsPage = standaloneTab === "notifications";
 let reviewView = pageUrl.searchParams.get("view") === "mine" ? "mine" : "all";
 let reviewLoginRequest = null;
-const mapReviewSignupKey = "godeungeo-map-review-signup";
+const mapReviewSignupKey = "godeungeo-live-map-review-signup";
 const openCommentForms = new Set();
 const replyTargets = new Map();
 
@@ -382,16 +344,12 @@ function isPendingMember(profile) {
 }
 
 function hasAccount(account, state = saved) {
-  if (Object.hasOwn(people, account)) return true;
   return Object.hasOwn(state.members || {}, account) && !isPendingMember(state.members[account]);
 }
 
 function displayProfile(id, state = saved) {
-  const original = Object.hasOwn(people, id) ? people[id] : state.members?.[id] || { name: "참가자" };
-  const edited = state.profiles?.[id];
-  const profile = { ...original, ...edited };
-  const initial = (!edited && original.initial) || Array.from(profile.name)[0];
-  return { ...profile, initial };
+  const profile = state.members?.[id] || { name: "참가자" };
+  return { ...profile, initial: Array.from(profile.name)[0] };
 }
 
 function renderBirthday(element, birthday) {
@@ -436,14 +394,11 @@ function withoutEntry(records, id) {
 }
 
 function findReview(state, reviewId) {
-  return state.posts.find((review) => review.id === reviewId) || catalog.find((review) => review.id === reviewId);
+  return state.posts.find((review) => review.id === reviewId);
 }
 
 function savedReviewComments(state, reviewId) {
-  return [
-    ...(state.replies[reviewId] || []).map((text, index) => ({ id: `staff-${index}`, author: "crew", text })),
-    ...(state.comments?.[reviewId] || []).map((comment, index) => ({ ...comment, id: comment.id ?? `saved-${index}` })),
-  ];
+  return (state.comments?.[reviewId] || []).map((comment, index) => ({ ...comment, id: comment.id ?? `saved-${index}` }));
 }
 
 function renderDate(element, date) {
@@ -452,13 +407,6 @@ function renderDate(element, date) {
   if (element.hidden) return;
   element.dateTime = date;
   element.textContent = formatter.format(dateValue);
-}
-
-function reviewComments(state, reviewId) {
-  return [
-    ...(initialReplies[reviewId] || []).map((text, index) => ({ id: `example-${index}`, author: "crew", text, example: true })),
-    ...savedReviewComments(state, reviewId),
-  ];
 }
 
 function reviewLikes(state, reviewId, commentId = null) {
@@ -482,10 +430,10 @@ function countReviewActivity(state) {
     }
   }
 
-  for (const review of [...state.posts, ...catalog]) {
+  for (const review of state.posts) {
     forAccount(review.author).reviews++;
     addHearts(review.author, reviewLikes(state, review.id));
-    for (const comment of reviewComments(state, review.id)) {
+    for (const comment of savedReviewComments(state, review.id)) {
       if (comment.deleted) continue;
       forAccount(comment.author).comments++;
       addHearts(comment.author, reviewLikes(state, review.id, comment.id));
@@ -559,7 +507,6 @@ function deleteReview(review, error) {
       return {
         ...state,
         posts: state.posts.filter((post) => post.id !== review.id),
-        replies: withoutEntry(state.replies, review.id),
         comments: withoutEntry(state.comments, review.id),
         likes: withoutEntry(state.likes, review.id),
         commentLikes: withoutEntry(state.commentLikes, review.id),
@@ -862,7 +809,7 @@ function bindReviewHeart(control, reviewId, error, commentId = null) {
       saveChanges((state) => {
         const review = findReview(state, reviewId);
         if (!review ||
-          (commentId && !reviewComments(state, reviewId).some((comment) => comment.id === commentId && !comment.deleted))) {
+          (commentId && !savedReviewComments(state, reviewId).some((comment) => comment.id === commentId && !comment.deleted))) {
           throw new Error("Reaction target unavailable");
         }
         const previous = reviewLikes(state, reviewId, commentId);
@@ -884,10 +831,6 @@ function bindReviewHeart(control, reviewId, error, commentId = null) {
     renderReviewHeart(control, saved);
   });
   renderReviewHeart(control, saved);
-}
-
-function commentAuthorName(author) {
-  return author === "crew" ? "운영진" : displayProfile(author).name;
 }
 
 function setupReviewDiscussion(card, reviewId) {
@@ -925,7 +868,6 @@ function setupReviewDiscussion(card, reviewId) {
           .filter((entry) => !entry.deleted || parents.has(entry.id));
         return {
           ...state,
-          replies: withoutEntry(state.replies, reviewId),
           comments: { ...state.comments, [reviewId]: remaining },
           commentLikes: { ...state.commentLikes, [reviewId]: withoutEntry(state.commentLikes?.[reviewId], target.id) },
         };
@@ -954,7 +896,7 @@ function setupReviewDiscussion(card, reviewId) {
       return row;
     }
     avatar(row.querySelector(".avatar"), displayProfile(comment.author), "mini");
-    row.querySelector(".comment-author").textContent = commentAuthorName(comment.author);
+    row.querySelector(".comment-author").textContent = displayProfile(comment.author).name;
     row.querySelector(".comment-profile-link").href = reviewAuthorUrl(comment.author);
     row.querySelector(".author-temperature").dataset.author = comment.author;
     text.textContent = comment.text;
@@ -962,13 +904,13 @@ function setupReviewDiscussion(card, reviewId) {
     const replyTo = commentsById.get(comment.replyToId);
     if (replyTo && !replyTo.deleted && replyTo.id !== comment.parentId) {
       const mention = row.querySelector(".comment-mention");
-      mention.textContent = `@${commentAuthorName(replyTo.author)} `;
+      mention.textContent = `@${displayProfile(replyTo.author).name} `;
       mention.href = reviewAuthorUrl(replyTo.author);
       mention.hidden = false;
     }
     row.querySelector(".comment-reply").addEventListener("click", () => openComposer(comment.id));
     bindReviewHeart(row.querySelector(".heart-control"), reviewId, error, comment.id);
-    if (activeAccount && activeAccount === comment.author && !comment.example) {
+    if (activeAccount && activeAccount === comment.author) {
       const remove = row.querySelector(".comment-delete");
       const isReply = Boolean(comment.parentId);
       const label = isReply ? "답글 삭제" : "댓글 삭제";
@@ -984,7 +926,7 @@ function setupReviewDiscussion(card, reviewId) {
   }
 
   function renderComments() {
-    const comments = reviewComments(saved, reviewId);
+    const comments = savedReviewComments(saved, reviewId);
     commentsById = new Map(comments.map((comment) => [comment.id, comment]));
     const roots = new Map();
     const parents = new Set(comments.map((comment) => comment.parentId));
@@ -1010,7 +952,7 @@ function setupReviewDiscussion(card, reviewId) {
     const composing = Boolean(activeAccount) && (isReviewPage || openCommentForms.has(reviewId));
     const replyTo = commentsById.get(replyTargets.get(reviewId));
     replyContext.hidden = !replyTo;
-    replyContextName.textContent = replyTo ? `${commentAuthorName(replyTo.author)}님에게 답글` : "";
+    replyContextName.textContent = replyTo ? `${displayProfile(replyTo.author).name}님에게 답글` : "";
     commentField.placeholder = replyTo ? "답글 달기…" : "댓글 달기…";
     commentForm.hidden = !composing;
     commentPanel.hidden = !composing && commentList.hidden;
@@ -1054,7 +996,7 @@ function setupReviewDiscussion(card, reviewId) {
       saveChanges((state) => {
         const review = findReview(state, reviewId);
         if (!review ||
-          (replyTo && !reviewComments(state, reviewId).some((entry) => entry.id === replyTo.id && !entry.deleted))) {
+          (replyTo && !savedReviewComments(state, reviewId).some((entry) => entry.id === replyTo.id && !entry.deleted))) {
           throw new Error("Reply target unavailable");
         }
         const updated = {
@@ -1198,7 +1140,7 @@ function renderMyComments() {
     return;
   }
   const wrote = (comment) => comment.author === activeAccount && !comment.deleted;
-  const reviewEntries = [...saved.posts, ...catalog].flatMap((review) =>
+  const reviewEntries = saved.posts.flatMap((review) =>
     savedReviewComments(saved, review.id).reverse().filter(wrote).map(({ id, date, text, parentId }) => ({
       title: reviewRestaurantName(review),
       source: parentId ? "후기 답글" : "후기 댓글",
@@ -1242,11 +1184,8 @@ function canManageMembers() {
   return managerAccount !== null && activeAccount === managerAccount;
 }
 
-async function identifyDemoManager(account) {
-  if (!account?.startsWith("member-") || !crypto.subtle) return;
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(account));
-  const hash = btoa(String.fromCharCode(...new Uint8Array(digest)));
-  if (hash !== managerProfileHash) return;
+async function identifyManager(account) {
+  if (!crypto.subtle || !await isManagerProfileId(account)) return;
   managerAccount = account;
   if (activeAccount !== account) return;
   byId("manage-link").hidden = false;
@@ -1317,8 +1256,8 @@ function renderMemberManagement() {
     return item;
   }));
 
-  const members = [...Object.keys(saved.members || {}), ...Object.keys(people)]
-    .filter((id) => id !== "crew" && hasAccount(id))
+  const members = Object.keys(saved.members || {})
+    .filter((id) => hasAccount(id))
     .map((id) => ({ id, name: displayProfile(id).name }))
     .sort((left, right) => left.name.localeCompare(right.name, "ko-KR"));
   const activity = countReviewActivity(saved);
@@ -1344,12 +1283,10 @@ function renderMemberManagement() {
 
 function render() {
   const signedIn = Boolean(activeAccount);
-  const staff = activeAccount === "crew";
-  const canWrite = signedIn && !staff;
   byId("manage-link").hidden = !canManageMembers();
   accountTrigger.hidden = signedIn;
   renderNotificationActivity(saved);
-  byId("edit-profile").hidden = !canWrite;
+  byId("edit-profile").hidden = !signedIn;
   if (isManagementPage) {
     renderMemberManagement();
     return;
@@ -1359,7 +1296,7 @@ function render() {
     return;
   }
   if (isNotificationsPage) return;
-  const allReviews = [...saved.posts, ...catalog];
+  const allReviews = saved.posts;
   if (isReviewPage) {
     renderReviewPage(allReviews.find((review) => review.id === reviewPageId));
     return;
@@ -1383,8 +1320,8 @@ function render() {
     return;
   }
   const showAll = !signedIn || reviewView === "all";
-  byId("reviews-title").textContent = showAll ? (staff ? "참가자 후기" : "전체 후기") : "내 후기";
-  byId("new-review").hidden = !canWrite;
+  byId("reviews-title").textContent = showAll ? "전체 후기" : "내 후기";
+  byId("new-review").hidden = !signedIn;
   byId("review-view").hidden = !signedIn;
   reviewViewButtons.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.view === reviewView)));
 
@@ -1457,10 +1394,9 @@ profileForm.addEventListener("submit", async (event) => {
     close.disabled = false;
   }
   try {
-    const group = Object.hasOwn(people, owner) ? "profiles" : "members";
     saveChanges((state) => ({
       ...state,
-      [group]: { ...state[group], [owner]: { ...state[group]?.[owner], name, photo } },
+      members: { ...state.members, [owner]: { ...state.members?.[owner], name, photo } },
     }));
   } catch {
     profileError.textContent = "브라우저에 프로필을 저장하지 못했습니다.";
@@ -1581,7 +1517,8 @@ byId("new-review").addEventListener("click", () => openReviewForm());
 document.querySelectorAll("[data-close]").forEach((button) => {
   button.addEventListener("click", () => byId(button.dataset.close).close());
 });
-function openAccountDialog(request = null) {
+async function openAccountDialog(request = null) {
+  await profileDataReady;
   saved = readSaved();
   reviewLoginRequest = request;
   const signedIn = Boolean(activeAccount);
@@ -1600,11 +1537,9 @@ function openAccountDialog(request = null) {
 function renderLoginOptions() {
   const members = Object.entries(saved.members || {});
   byId("account-pending-note").hidden = !members.some(([, profile]) => isPendingMember(profile));
-  const accounts = [...members.filter(([, profile]) => !isPendingMember(profile)).map(([id]) => id), ...Object.keys(people)];
-  const availableAccounts = reviewLoginRequest?.place
-    ? accounts.filter((account) => account !== "crew")
-    : accounts;
-  accountList.replaceChildren(...availableAccounts.map((account) => {
+  const accounts = members.filter(([, profile]) => !isPendingMember(profile)).map(([id]) => id);
+  byId("account-empty-note").hidden = members.length > 0;
+  accountList.replaceChildren(...accounts.map((account) => {
     const option = accountOptionTemplate.content.firstElementChild.cloneNode(true);
     const profile = displayProfile(account);
     avatar(option.querySelector(".avatar"), profile, "mini");
@@ -1627,8 +1562,8 @@ function selectAccount(account) {
   storeSignIn(account);
   accountDialog.close();
   render();
-  identifyDemoManager(account);
-  const place = account && account !== "crew" && (request?.place || takeSignupPlace());
+  identifyManager(account);
+  const place = account && (request?.place || takeSignupPlace());
   if (place) {
     openReviewForm(null, place);
     return;
@@ -1702,7 +1637,7 @@ window.addEventListener("storage", ({ key }) => {
 });
 reviewForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (reviewSubmit.disabled || !activeAccount || activeAccount === "crew") return;
+  if (reviewSubmit.disabled || !activeAccount) return;
   const error = byId("review-error");
   const edit = editingReview;
   const previous = edit?.review;
@@ -1864,17 +1799,22 @@ if (isReviewPage) {
   byId("reviews").classList.add("review-page");
   byId("review-section-head").classList.add("sr-only");
 }
-render();
-identifyDemoManager(activeAccount);
-if (isCommunityPage) focusLinkedCommunityComment();
-if (isReviewPage && pageUrl.hash.startsWith("#comment-")) {
-  document.querySelector(".comment-item:target")?.scrollIntoView({ block: "center" });
-}
-
-if (activeAccount && activeAccount !== "crew") {
-  const place = takeSignupPlace();
-  if (place) openReviewForm(null, place);
-}
+profileDataReady.then((ready) => {
+  saved = readSaved();
+  const account = readSignIn();
+  activeAccount = ready && hasAccount(account) ? account : null;
+  byId("storage-status").hidden = ready;
+  render();
+  identifyManager(activeAccount);
+  if (isCommunityPage) focusLinkedCommunityComment();
+  if (isReviewPage && pageUrl.hash.startsWith("#comment-")) {
+    document.querySelector(".comment-item:target")?.scrollIntoView({ block: "center" });
+  }
+  if (activeAccount) {
+    const place = takeSignupPlace();
+    if (place) openReviewForm(null, place);
+  }
+});
 
 window.addEventListener("pageshow", ({ persisted }) => {
   if (persisted && JSON.stringify(saved) !== JSON.stringify(readSaved())) window.location.reload();

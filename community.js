@@ -1,9 +1,3 @@
-const sampleCommunityTopic = {
-  id: "sample-chicken",
-  author: "crew",
-  title: "치킨을 추천해 주세요",
-  body: "여러분이 자주 가는 치킨집은 어디인가요? 가게 이름과 좋아하는 메뉴를 댓글로 알려 주세요. 찍어 둔 사진이 있다면 함께 올려 주세요!",
-};
 const communityTopicDuration = 7 * 24 * 60 * 60 * 1000;
 const communityDeadlineFormat = new Intl.DateTimeFormat("ko-KR", {
   dateStyle: "medium",
@@ -16,21 +10,12 @@ let editingCommunityTopic = null;
 let editingCommunityComment = null;
 const communityCommentAttachments = [];
 
-function getSampleCommunityTopic(state) {
-  return { ...sampleCommunityTopic, ...state.communitySampleTopic };
-}
-
 function communityTopics(state) {
-  const topics = state.communityTopics || [];
-  return state.communitySampleTopic === null ? topics : [...topics, getSampleCommunityTopic(state)];
-}
-
-function isSampleTopic(topic) {
-  return topic.id === sampleCommunityTopic.id;
+  return state.communityTopics || [];
 }
 
 function canEditCommunityTopic(topic) {
-  return Boolean(activeAccount) && (isSampleTopic(topic) ? canManageMembers() : topic.author === activeAccount);
+  return Boolean(activeAccount) && topic.author === activeAccount;
 }
 
 function showCommunityActionError(message = "") {
@@ -47,7 +32,6 @@ function confirmCommunityTopicDeletion(topicId) {
         const topic = communityTopics(state).find(({ id }) => id === topicId);
         if (!topic || !canEditCommunityTopic(topic)) throw new Error("Topic unavailable");
         const remaining = { ...state, communityComments: withoutEntry(state.communityComments, topicId) };
-        if (isSampleTopic(topic)) return { ...remaining, communitySampleTopic: null };
         return { ...remaining, communityTopics: state.communityTopics.filter(({ id }) => id !== topicId) };
       });
     } catch {
@@ -150,8 +134,6 @@ function renderCommunity(openTopicId) {
     if (deadline > now) {
       activeTopics.push(entry);
       nextCommunityDeadline = Math.min(nextCommunityDeadline, deadline);
-    } else if (isSampleTopic(topic) && topics.length === 1) {
-      activeTopics.push(entry);
     } else {
       pastTopics.push(entry);
     }
@@ -163,16 +145,14 @@ function renderCommunity(openTopicId) {
     card.id = "community-topic-" + topic.id;
     const profile = displayProfile(topic.author);
     avatar(card.querySelector(".avatar"), profile, "mini");
-    card.querySelector(".community-author").textContent = isSampleTopic(topic) ? "운영진" : profile.name;
+    card.querySelector(".community-author").textContent = profile.name;
     card.querySelector("h3").textContent = topic.title;
     card.querySelector(".community-text").textContent = topic.body;
     renderDate(card.querySelector("time"), topic.date);
     const period = card.querySelector(".community-period");
     const isActive = deadline > now;
     period.toggleAttribute("data-active", isActive);
-    if (isSampleTopic(topic)) {
-      period.textContent = "예시 발제";
-    } else if (isActive) {
+    if (isActive) {
       const end = document.createElement("time");
       const endDate = new Date(deadline);
       end.dateTime = endDate.toISOString();
@@ -324,13 +304,11 @@ function setupCommunity() {
           const topic = { id: topicId, author, title, body, date: new Date().toISOString() };
           return { ...state, communityTopics: [topic, ...topics] };
         }
-        const sample = isSampleTopic(previous);
-        const current = communityTopics(state).find(({ id }) => id === topicId);
+        const current = topics.find(({ id }) => id === topicId);
         if (!current || !canEditCommunityTopic(current) || current.title !== previous.title || current.body !== previous.body) {
           staleTopic = true;
           throw new Error("Topic changed");
         }
-        if (sample) return { ...state, communitySampleTopic: { title, body } };
         return {
           ...state,
           communityTopics: topics.map((topic) => topic === current ? { ...topic, title, body } : topic),

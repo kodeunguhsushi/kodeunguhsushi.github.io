@@ -1,5 +1,8 @@
-const storageKey = "steplog-review-sample-v1";
-const accountKey = "hanip-demo-account";
+const storageKey = "godeungeo-sushi-v1";
+const accountKey = "godeungeo-sushi-account-v1";
+const legacyStorageKey = "steplog-review-sample-v1";
+const legacyAccountKey = "hanip-demo-account";
+const managerProfileHash = "oi4S0NLdskEFpOVpmZ74ZSYDXiGuhzgI7IerNDUmQes=";
 const imageTypes = ["image/jpeg", "image/png", "image/webp"];
 const maxPhotoUploadMB = 20;
 const maxImageBytes = maxPhotoUploadMB * 1024 * 1024;
@@ -10,11 +13,11 @@ let supportsWebPEncoding;
 function readSaved() {
   try {
     const value = JSON.parse(localStorage.getItem(storageKey));
-    if (Array.isArray(value?.posts) && value.replies) return value;
+    if (Array.isArray(value?.posts)) return value;
   } catch {
-    // The sample can still be previewed when local storage is unavailable.
+    // The site can still open when local storage is unavailable.
   }
-  return { posts: [], replies: {} };
+  return { posts: [] };
 }
 
 function updateSaved(update) {
@@ -40,6 +43,52 @@ function storeSignIn(account) {
     return false;
   }
 }
+
+async function isManagerProfileId(account) {
+  if (!account?.startsWith("member-")) return false;
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(account));
+  return btoa(String.fromCharCode(...new Uint8Array(digest))) === managerProfileHash;
+}
+
+async function clearTestProfileData() {
+  if (localStorage.getItem(storageKey) === null) {
+    const oldData = localStorage.getItem(legacyStorageKey);
+    const oldState = oldData ? JSON.parse(oldData) : null;
+    const members = Object.entries(oldState?.members || {});
+    const matches = await Promise.all(members.map(([account]) => isManagerProfileId(account)));
+    const manager = members[matches.indexOf(true)];
+    const clean = { posts: [] };
+    if (manager) {
+      const [account, profile] = manager;
+      clean.members = {
+        [account]: { ...profile, ...oldState.profiles?.[account], approval: "approved" },
+      };
+    }
+    if (localStorage.getItem(storageKey) === null) {
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(clean));
+      } catch (error) {
+        if (!oldData || error.name !== "QuotaExceededError") throw error;
+        localStorage.setItem(legacyStorageKey, JSON.stringify(clean));
+        localStorage.setItem(storageKey, JSON.stringify(clean));
+      }
+    }
+  }
+
+  localStorage.removeItem(legacyStorageKey);
+  try {
+    const oldAccount = sessionStorage.getItem(legacyAccountKey);
+    if (!readSignIn() && Object.hasOwn(readSaved().members || {}, oldAccount) && await isManagerProfileId(oldAccount)) {
+      storeSignIn(oldAccount);
+    }
+    sessionStorage.removeItem(legacyAccountKey);
+    sessionStorage.removeItem("godeungeo-map-review-signup");
+  } catch {
+    // If session storage is unavailable, the preserved profile can still be selected again.
+  }
+}
+
+const profileDataReady = clearTestProfileData().then(() => true, () => false);
 
 function avatar(element, profile, size = "") {
   element.className = ["avatar", size, profile.color].filter(Boolean).join(" ");

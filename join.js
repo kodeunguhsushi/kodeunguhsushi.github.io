@@ -105,4 +105,7 @@ joinForm.addEventListener("submit", async (event) => {
 
 updateDays();
 updateJoinPreview();
-joinSubmit.disabled = false;
+profileDataReady.then((ready) => {
+  joinSubmit.disabled = !ready;
+  if (!ready) joinError.textContent = "브라우저 저장 공간을 확인한 후 새로고침해 주세요.";
+});
