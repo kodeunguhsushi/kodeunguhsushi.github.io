@@ -25,10 +25,10 @@
   <link rel="stylesheet" href="./style.css?v=community-deletion">
   <script src="./kakao-maps.js" data-kakao-maps-key="9cca2c91d44d347af6a253d596c06b08" defer></script>
   <script src="./google-maps.js?v=map-search" data-google-maps-key="AIzaSyAsbT01iz8ZkPuL5cWgd87Yfi_LML6bKAY" data-google-map-id="b03e394f5cefa157fd13182b" defer></script>
-  <script src="./profile-data.js?v=launch-cleanup" defer></script>
+  <script src="./profile-data.js?v=persistent-login" defer></script>
   <script src="./community.js?v=launch-cleanup" defer></script>
   <script src="./notifications.js?v=launch-cleanup" defer></script>
-  <script src="./app.js?v=participant-signup" defer></script>
+  <script src="./app.js?v=persistent-login" defer></script>
   <script src="./maplibre-gl.js" defer></script>
   <script src="./banner-map.js?v=launch-cleanup" defer></script>
 </head>
@@ -233,6 +233,7 @@
       <h2 id="account-title">로그인</h2>
       <button type="button" class="close" data-close="account-dialog" aria-label="계정 창 닫기">×</button>
     </div>
+    <p class="error" id="account-error" role="alert" hidden></p>
     <div id="account-login-view">
       <p class="muted" id="account-login-note" hidden>사용할 참가자 프로필을 선택해 주세요.</p>
       <p class="muted" id="account-empty-note" hidden>처음 방문하셨다면 신규 가입으로 프로필을 만들어 주세요.</p>

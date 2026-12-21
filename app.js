@@ -1525,6 +1525,7 @@ async function openAccountDialog(request = null) {
   if (!await accountAccessReady) return;
   saved = readSaved();
   reviewLoginRequest = request;
+  byId("account-error").hidden = true;
   const signedIn = Boolean(activeAccount);
   byId("account-title").textContent = signedIn ? "내 프로필" : "로그인";
   byId("account-login-view").hidden = signedIn;
@@ -1562,10 +1563,19 @@ function selectAccount(account, asManager = false) {
     return;
   }
   const request = reviewLoginRequest;
+  if (!storeSignIn(account)) {
+    if (accountDialog.open) {
+      const error = byId("account-error");
+      error.textContent = "로그인 상태를 저장하지 못했어요. 브라우저 저장 공간을 확인해 주세요.";
+      error.hidden = false;
+    } else {
+      byId("storage-status").hidden = false;
+    }
+    return;
+  }
   reviewLoginRequest = null;
   activeAccount = account;
   reviewView = new URL(window.location.href).searchParams.get("view") === "mine" ? "mine" : "all";
-  storeSignIn(account);
   accountDialog.close();
   render();
   const place = account && (request?.place || takeSignupPlace());
@@ -1628,6 +1638,10 @@ byId("profile-my-reviews").addEventListener("click", (event) => {
   heading.scrollIntoView({ block: "start" });
 });
 window.addEventListener("storage", ({ key }) => {
+  if ((key === accountKey || key === null) && readSignIn() !== activeAccount) {
+    window.location.reload();
+    return;
+  }
   if (key !== storageKey) return;
   const state = readSaved();
   if (isManagementPage || isCommunityPage || isMyCommentsPage || (accountDialog.open && !activeAccount)) saved = state;
@@ -1820,7 +1834,9 @@ accountAccessReady.then((ready) => {
 });
 
 window.addEventListener("pageshow", ({ persisted }) => {
-  if (persisted && JSON.stringify(saved) !== JSON.stringify(readSaved())) window.location.reload();
+  if (persisted && (readSignIn() !== activeAccount || JSON.stringify(saved) !== JSON.stringify(readSaved()))) {
+    window.location.reload();
+  }
 });
 
 if (pageUrl.searchParams.get("login") === "1") {

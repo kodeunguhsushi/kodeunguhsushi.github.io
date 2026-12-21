@@ -28,7 +28,7 @@ function updateSaved(update) {
 
 function readSignIn() {
   try {
-    return sessionStorage.getItem(accountKey);
+    return localStorage.getItem(accountKey) || null;
   } catch {
     return null;
   }
@@ -36,8 +36,8 @@ function readSignIn() {
 
 function storeSignIn(account) {
   try {
-    if (account) sessionStorage.setItem(accountKey, account);
-    else sessionStorage.removeItem(accountKey);
+    // Retain an explicit logout so an older tab cannot restore its previous login.
+    localStorage.setItem(accountKey, account || "");
     return true;
   } catch {
     return false;
@@ -77,10 +77,18 @@ async function clearTestProfileData() {
 
   localStorage.removeItem(legacyStorageKey);
   try {
+    const tabAccount = sessionStorage.getItem(accountKey);
     const oldAccount = sessionStorage.getItem(legacyAccountKey);
-    if (!readSignIn() && Object.hasOwn(readSaved().members || {}, oldAccount) && await isManagerProfileId(oldAccount)) {
-      storeSignIn(oldAccount);
+    const members = readSaved().members || {};
+    if (localStorage.getItem(accountKey) === null) {
+      if (Object.hasOwn(members, tabAccount) && members[tabAccount].approval !== "pending") {
+        storeSignIn(tabAccount);
+      } else if (Object.hasOwn(members, oldAccount) && await isManagerProfileId(oldAccount)
+        && localStorage.getItem(accountKey) === null) {
+        storeSignIn(oldAccount);
+      }
     }
+    sessionStorage.removeItem(accountKey);
     sessionStorage.removeItem(legacyAccountKey);
     sessionStorage.removeItem("godeungeo-map-review-signup");
   } catch {
