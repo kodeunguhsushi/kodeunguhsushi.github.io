@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#ffffff">
-  <meta name="description" content="참가자 프로필로 음식점 사진 후기를 올리고 운영진 댓글을 확인하는 체험 페이지">
+  <meta name="description" content="친구들과 음식점 후기와 추천을 나누는 고등어봉초밥">
   <meta property="og:type" content="website">
   <meta property="og:title" content="고등어봉초밥">
   <meta property="og:description" content="집단 지성의 힘, 좋은 건 함께 나누자.">
@@ -26,10 +26,12 @@
   <script src="./kakao-maps.js" data-kakao-maps-key="9cca2c91d44d347af6a253d596c06b08" defer></script>
   <script src="./google-maps.js?v=map-search" data-google-maps-key="AIzaSyAsbT01iz8ZkPuL5cWgd87Yfi_LML6bKAY" data-google-map-id="b03e394f5cefa157fd13182b" defer></script>
   <script src="./profile-data.js?v=member-login" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous" defer></script>
+  <script src="./cloud-members.js?v=1" defer></script>
   <script src="./browser-guide.js?v=1" defer></script>
-  <script src="./community.js?v=launch-cleanup" defer></script>
-  <script src="./notifications.js?v=launch-cleanup" defer></script>
-  <script src="./app.js?v=manager-member-login" defer></script>
+  <script src="./community.js?v=shared-members" defer></script>
+  <script src="./notifications.js?v=shared-members" defer></script>
+  <script src="./app.js?v=shared-members" defer></script>
   <script src="./maplibre-gl.js" defer></script>
   <script src="./banner-map.js?v=launch-cleanup" defer></script>
 </head>
@@ -44,7 +46,7 @@
     </div>
   </header>
   <main>
-    <p class="frame error" id="storage-status" role="alert" hidden>브라우저에 저장된 프로필을 준비하지 못했어요. 저장 공간이나 사이트 설정을 확인한 후 새로고침해 주세요.</p>
+    <p class="frame error" id="storage-status" role="alert" hidden>서버에 연결하지 못했어요. 잠시 후 새로고침해 주세요.</p>
     <section class="hero" id="site-hero" aria-labelledby="hero-title">
       <div class="frame hero-layout">
         <div class="hero-copy">
@@ -98,7 +100,7 @@
         <button class="primary" type="button" id="management-login" hidden>관리자 로그인</button>
       </div>
       <div id="management-content" hidden>
-        <p class="sample-note">이 브라우저에 저장된 가입 신청과 활동 기록이에요.</p>
+        <p class="sample-note">서버에 등록된 가입 신청과 회원 활동이에요.</p>
         <section class="management-card" aria-labelledby="pending-members-title">
           <div class="management-section-head">
             <h2 id="pending-members-title" tabindex="-1">승인 대기</h2>
@@ -129,7 +131,7 @@
     </section>
     <div class="frame review-area" id="review-area">
       <a class="review-page-back" id="review-page-back" href="./#reviews-title" hidden>← 전체 후기</a>
-      <p class="sample-note" id="review-sample-note">후기, 사진, 하트와 댓글은 이 브라우저에 저장돼요.</p>
+      <p class="sample-note" id="review-sample-note">후기, 사진, 하트와 댓글을 다른 기기에서도 볼 수 있어요.</p>
       <section class="author-profile" id="author-profile" aria-labelledby="author-profile-name" hidden>
         <div class="profile-identity">
           <span class="avatar" aria-hidden="true"></span>
@@ -180,7 +182,7 @@
           <h3 id="community-archive-title">지난 발제</h3>
           <div id="community-past-topics"></div>
         </section>
-        <p class="sample-note community-sample-note">발제와 댓글은 이 브라우저에 저장돼요.</p>
+        <p class="sample-note community-sample-note">발제와 댓글을 다른 기기에서도 볼 수 있어요.</p>
       </section>
       <section id="my-comments" aria-labelledby="my-comments-title" hidden>
         <div class="section-head">
@@ -231,7 +233,7 @@
   </nav>
   <dialog class="browser-guide" id="browser-guide" aria-labelledby="browser-guide-title" aria-describedby="browser-guide-description">
     <h2 id="browser-guide-title">평소 쓰는 브라우저로 여시겠어요?</h2>
-    <p id="browser-guide-description">가입과 로그인은 같은 브라우저에서 해 주세요. 평소 쓰는 브라우저에서 처음 열어 두면 나중에도 같은 프로필을 쓸 수 있어요.</p>
+    <p id="browser-guide-description">평소 쓰는 브라우저에서 열어 두면 나중에 더 쉽게 돌아올 수 있어요.</p>
     <p class="browser-guide-instructions" id="browser-guide-instructions">앱 메뉴에서 ‘브라우저에서 열기’를 선택하거나, 링크를 복사해 평소 쓰는 브라우저의 주소창에 붙여넣으세요.</p>
     <div class="browser-guide-actions">
       <button type="button" class="primary" id="browser-guide-copy">링크 복사</button>
@@ -242,6 +244,18 @@
       <label class="sr-only" for="browser-guide-link">복사할 사이트 주소</label>
       <input id="browser-guide-link" type="url" readonly>
     </div>
+  </dialog>
+  <dialog id="admin-login-dialog" aria-labelledby="admin-login-title">
+    <div class="dialog-head">
+      <h2 id="admin-login-title">관리자 로그인</h2>
+      <button type="button" class="close" data-close="admin-login-dialog" aria-label="관리자 로그인 닫기">×</button>
+    </div>
+    <form class="member-login" id="admin-login-form">
+      <div><label for="admin-email">관리자 이메일</label><input type="email" id="admin-email" autocomplete="username" required></div>
+      <div><label for="admin-password">비밀번호</label><input type="password" id="admin-password" autocomplete="current-password" required></div>
+      <p class="error" id="admin-login-error" role="alert" hidden></p>
+      <button class="primary" type="submit">로그인</button>
+    </form>
   </dialog>
   <dialog id="account-dialog" aria-labelledby="account-title">
     <div class="dialog-head">

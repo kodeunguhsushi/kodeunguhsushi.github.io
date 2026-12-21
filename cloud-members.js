@@ -1,0 +1,262 @@
+const cloudClient = globalThis.supabase?.createClient(
+  "https://yrzitphzilmiwqczcqcy.supabase.co",
+  "sb_publishable__nHoBrups60HBiXbinN44A__-oAFcTY",
+  { auth: { persistSession: true, autoRefreshToken: true } },
+);
+
+async function cloudRequest(operation) {
+  const { data, error } = await operation;
+  if (error) throw error;
+  return data;
+}
+
+async function cloudDevice() {
+  const { session } = await cloudRequest(cloudClient.auth.getSession());
+  if (!session) await cloudRequest(cloudClient.auth.signInAnonymously());
+  else if (!session.user.is_anonymous) throw new Error("Sign out of the administrator account first");
+}
+
+const cloudMembers = {
+  async signIn(name, month, day) {
+    await cloudDevice();
+    return cloudRequest(cloudClient.rpc("sushi_member_login", { p_name: name, p_month: month, p_day: day }));
+  },
+  async create({ name, photo, month, day }) {
+    await cloudDevice();
+    return cloudRequest(cloudClient.rpc("sushi_create_member", {
+      p_display_name: name, p_photo: photo, p_birth_month: month, p_birth_day: day,
+    }));
+  },
+  adminSignIn(email, password) {
+    return cloudRequest(cloudClient.auth.signInWithPassword({ email, password }));
+  },
+  update({ name, photo }) {
+    return cloudRequest(cloudClient.rpc("sushi_update_member", { p_display_name: name, p_photo: photo }));
+  },
+  approve(account) {
+    return cloudRequest(cloudClient.rpc("sushi_approve_member", { p_user_id: account }));
+  },
+  async signOut() {
+    const { session } = await cloudRequest(cloudClient.auth.getSession());
+    if (session?.user.is_anonymous) await cloudRequest(cloudClient.rpc("sushi_end_member_session"));
+    await cloudRequest(cloudClient.auth.signOut({ scope: "local" }));
+  },
+};
+
+let sharedState = { posts: [] };
+let sharedAccount = null;
+let sharedAdmin = false;
+let contentRows = new Map();
+let sharedWork = Promise.resolve();
+
+function queueSharedWork(work) {
+  const result = sharedWork.then(work);
+  sharedWork = result.catch(() => {});
+  return result;
+}
+
+async function cloudRows(table, fields, order) {
+  const rows = [];
+  for (let offset = 0; ; offset += 500) {
+    const page = await cloudRequest(cloudClient.from(table).select(fields).order(order).range(offset, offset + 499));
+    rows.push(...page);
+    if (page.length < 500) return rows;
+  }
+}
+
+async function refreshSharedState() {
+  return queueSharedWork(async () => {
+    const { session } = await cloudRequest(cloudClient.auth.getSession());
+    const [profiles, items, levels, account, birthday, admin] = await Promise.all([
+      cloudRows("sushi_members", "user_id,display_name,photo,approved,created_at", "user_id"),
+      cloudRows("sushi_content", "key,kind,parent_key,owner_id,payload,created_at", "key"),
+      cloudRows("sushi_temperatures", "user_id,heart_level", "user_id"),
+      session ? cloudRequest(cloudClient.rpc("sushi_current_member")) : null,
+      session ? cloudRequest(cloudClient.rpc("sushi_my_birthday")) : [],
+      session ? cloudRequest(cloudClient.rpc("sushi_is_admin")) : false,
+    ]);
+    sharedAccount = account;
+    sharedAdmin = admin === true;
+    const members = Object.fromEntries(profiles.map((row) => [row.user_id, {
+      name: row.display_name, photo: row.photo, approval: row.approved ? "approved" : "pending", requestedAt: row.created_at,
+    }]));
+    if (members[account] && birthday.length) members[account].birthday = birthday[0];
+    contentRows = new Map(items.map((row) => [row.key, row]));
+    sharedState = assembleSharedState(members, contentRows, account);
+    sharedState.profileTemperatureLevels = Object.fromEntries(levels.map((row) => [row.user_id, row.heart_level]));
+    return sharedState;
+  });
+}
+
+function scopedId(key) {
+  return key.slice(key.indexOf(":") + 1);
+}
+
+function appendGrouped(groups, key, entry) {
+  (groups[key] ??= []).push(entry);
+}
+
+function assembleSharedState(members, rows, account) {
+  const state = {
+    members, posts: [], comments: {}, likes: {}, commentLikes: {},
+    communityTopics: [], communityComments: {}, registeredReviewCategories: [],
+    activityNotifications: {}, profileTemperatureLevels: {},
+  };
+  const commentsByKey = new Map();
+  const sortedRows = [...rows.values()].sort((first, second) => first.created_at.localeCompare(second.created_at));
+  for (const row of sortedRows) {
+    const entry = { ...row.payload, id: scopedId(row.key), author: row.owner_id, date: row.payload.date || row.created_at };
+    switch (row.kind) {
+      case "review": state.posts.unshift(entry); break;
+      case "topic": state.communityTopics.unshift(entry); break;
+      case "review_comment":
+        commentsByKey.set(row.key, row);
+        appendGrouped(state.comments, scopedId(row.parent_key), entry);
+        break;
+      case "topic_comment": appendGrouped(state.communityComments, scopedId(row.parent_key), entry); break;
+      case "review_heart": appendGrouped(state.likes, scopedId(row.parent_key), row.owner_id); break;
+      case "category": state.registeredReviewCategories.push(row.payload.name); break;
+    }
+  }
+  for (const row of sortedRows) {
+    if (row.kind === "comment_heart") {
+      const comment = commentsByKey.get(row.parent_key);
+      if (comment && !comment.payload.deleted) {
+        const reviewLikes = state.commentLikes[scopedId(comment.parent_key)] ??= {};
+        appendGrouped(reviewLikes, scopedId(row.parent_key), row.owner_id);
+      }
+    }
+    const source = row.kind === "topic_comment" ? "community" : "review";
+    const isHeart = row.kind === "review_heart";
+    if (!account || row.owner_id === account || !["review_heart", "review_comment", "topic_comment"].includes(row.kind)
+        || row.payload.deleted || rows.get(row.parent_key)?.owner_id !== account) continue;
+    const id = row.key + ":" + row.created_at;
+    const seenKey = "seen:" + account + ":" + id;
+    (state.activityNotifications[account] ??= []).unshift({
+      id, source, kind: isHeart ? "heart" : "comment", date: row.created_at,
+      actor: row.owner_id, threadId: scopedId(row.parent_key),
+      commentId: isHeart ? undefined : scopedId(row.key), read: rows.has(seenKey),
+    });
+  }
+  return state;
+}
+
+function flattenSharedState(state, account) {
+  const rows = new Map();
+  const set = (kind, id, parentKey, owner, payload) => {
+    const key = kind + ":" + id;
+    rows.set(key, { key, kind, parent_key: parentKey, owner_id: owner, payload });
+  };
+  const item = (kind, parentKey, entry) => {
+    const { id, author, ...payload } = entry;
+    set(kind, id, parentKey, author, payload);
+  };
+  for (const entry of state.posts) item("review", null, entry);
+  for (const entry of state.communityTopics || []) item("topic", null, entry);
+  for (const [thread, comments] of Object.entries(state.comments || {})) {
+    for (const entry of comments) item("review_comment", "review:" + thread, entry);
+  }
+  for (const [thread, comments] of Object.entries(state.communityComments || {})) {
+    for (const entry of comments) item("topic_comment", "topic:" + thread, entry);
+  }
+  for (const [thread, accounts] of Object.entries(state.likes || {})) {
+    for (const author of accounts) set("review_heart", "review:" + thread + ":" + author, "review:" + thread, author, {});
+  }
+  for (const comments of Object.values(state.commentLikes || {})) {
+    for (const [comment, accounts] of Object.entries(comments)) {
+      for (const author of accounts) set("comment_heart", "review_comment:" + comment + ":" + author, "review_comment:" + comment, author, {});
+    }
+  }
+  for (const name of state.registeredReviewCategories || []) set("category", name, null, account, { name });
+  for (const entry of state.activityNotifications?.[account] || []) {
+    if (entry.read && (sharedState.activityNotifications?.[account] || []).some((record) => record.id === entry.id)) {
+      set("seen", account + ":" + entry.id, null, account, {});
+    }
+  }
+  return rows;
+}
+
+function stableValue(value) {
+  if (Array.isArray(value)) return value.map(stableValue);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.keys(value).sort().filter((key) => value[key] !== undefined)
+      .map((key) => [key, stableValue(value[key])]));
+  }
+  return value;
+}
+
+function unchangedPayload(left, right) {
+  return JSON.stringify(stableValue(left)) === JSON.stringify(stableValue(right));
+}
+
+async function uploadNewPhotos(row, uploaded) {
+  const photos = row.payload.photos;
+  if (!Array.isArray(photos)) return row.payload;
+  const result = [];
+  for (const photo of photos) {
+    if (!/^data:image\/(jpeg|webp);base64,/i.test(photo)) {
+      result.push(photo);
+      continue;
+    }
+    const blob = await (await fetch(photo)).blob();
+    const ext = blob.type === "image/webp" ? "webp" : "jpg";
+    const path = sharedAccount + "/" + crypto.randomUUID() + "." + ext;
+    await cloudRequest(cloudClient.storage.from("sushi-photos").upload(path, blob));
+    uploaded.push(path);
+    result.push(cloudClient.storage.from("sushi-photos").getPublicUrl(path).data.publicUrl);
+  }
+  return { ...row.payload, photos: result };
+}
+
+function ownedPhotoPaths(payload, account) {
+  const base = cloudClient.storage.from("sushi-photos").getPublicUrl(account + "/").data.publicUrl;
+  return (payload?.photos || []).filter((url) => url.startsWith(base)).map((url) => account + "/" + url.slice(base.length));
+}
+
+function updateSharedContent(update) {
+  return queueSharedWork(async () => {
+    const next = update(sharedState);
+    const desired = flattenSharedState(next, sharedAccount);
+    const changes = [];
+    const uploaded = [];
+    const obsolete = [];
+    const revisions = new Map(contentRows);
+    try {
+      for (const [key, row] of contentRows) {
+        if (row.owner_id !== sharedAccount || row.kind === "seen" || row.kind === "category" || desired.has(key)) continue;
+        if (row.parent_key && !desired.has(row.parent_key)) continue;
+        changes.push({ op: "remove", key, previous: row.payload });
+        obsolete.push(...ownedPhotoPaths(row.payload, sharedAccount));
+        revisions.delete(key);
+      }
+      for (const [key, row] of desired) {
+        const current = contentRows.get(key);
+        if (current && (current.owner_id !== sharedAccount || unchangedPayload(current.payload, row.payload))) continue;
+        if (!current && row.owner_id !== sharedAccount) continue;
+        const payload = await uploadNewPhotos(row, uploaded);
+        if (current) {
+          changes.push({ op: "update", key, previous: current.payload, payload });
+          const keep = new Set(ownedPhotoPaths(payload, sharedAccount));
+          obsolete.push(...ownedPhotoPaths(current.payload, sharedAccount).filter((path) => !keep.has(path)));
+        } else {
+          changes.push({ op: "create", key, kind: row.kind, parent_key: row.parent_key, payload });
+        }
+        revisions.set(key, { ...row, owner_id: sharedAccount, payload, created_at: current?.created_at || new Date().toISOString() });
+      }
+      if (changes.length) {
+        await cloudRequest(cloudClient.rpc("sushi_save_content", { p_changes: changes }));
+      }
+    } catch (error) {
+      if (uploaded.length && error.code) await cloudClient.storage.from("sushi-photos").remove(uploaded);
+      throw error;
+    }
+    for (const [key, row] of revisions) {
+      if (row.parent_key && !revisions.has(row.parent_key)) revisions.delete(key);
+    }
+    if (obsolete.length) await cloudClient.storage.from("sushi-photos").remove(obsolete);
+    contentRows = revisions;
+    sharedState = assembleSharedState(sharedState.members, contentRows, sharedAccount);
+    sharedState.profileTemperatureLevels = next.profileTemperatureLevels || {};
+    return sharedState;
+  });
+}

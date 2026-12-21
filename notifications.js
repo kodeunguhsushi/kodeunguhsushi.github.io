@@ -91,11 +91,11 @@ function renderNotificationBadge(entries) {
   byId("bottom-notifications").setAttribute("aria-label", count ? `알림, 읽지 않은 알림 ${count}개` : "알림");
 }
 
-function readActivityNotifications(ids, item) {
+async function readActivityNotifications(ids, item) {
   const account = activeAccount;
   if (!account) return;
   try {
-    saved = updateSaved((state) => {
+    saved = await updateSharedContent((state) => {
       const entries = state.activityNotifications?.[account] || [];
       const updated = entries.map((entry) => ids.has(entry.id) ? { ...entry, read: true } : entry);
       return { ...state, activityNotifications: { ...state.activityNotifications, [account]: updated } };
@@ -123,7 +123,12 @@ function renderNotificationActivity(state) {
     const unread = new Set(group.filter(({ read }) => !read).map(({ id }) => id));
     if (unread.size) {
       item.setAttribute("data-unread", "");
-      link.addEventListener("click", () => readActivityNotifications(unread, item));
+      link.addEventListener("click", async (event) => {
+        if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        await readActivityNotifications(unread, item);
+        location.href = link.href;
+      });
     }
     const profiles = group.slice(0, 2).map(({ actor }) => displayProfile(actor));
     const names = profiles.map(({ name }) => name + "님").join(", ");

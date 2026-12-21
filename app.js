@@ -22,17 +22,18 @@ const profileTemperatureBands = [
   { upperBound: 500, heartsPerStep: 10 },
 ];
 
-let saved = readSaved();
+let saved = sharedState;
 let activeAccount = null;
 let managerAccount = null;
-const accountAccessReady = profileDataReady.then(async (ready) => {
-  if (!ready) return false;
-  saved = readSaved();
-  const accounts = Object.keys(saved.members || {});
-  const matches = await Promise.all(accounts.map(isManagerProfileId));
-  managerAccount = accounts[matches.indexOf(true)] || null;
-  const account = readSignIn();
-  activeAccount = hasAccount(account) ? account : null;
+
+function applySharedAccount() {
+  managerAccount = sharedAdmin ? sharedAccount : null;
+  activeAccount = hasAccount(sharedAccount) ? sharedAccount : null;
+}
+
+const accountAccessReady = refreshSharedState().then((state) => {
+  saved = state;
+  applySharedAccount();
   return true;
 }).catch(() => false);
 
@@ -200,7 +201,7 @@ function rememberReviewCategory(state, name) {
 }
 
 function showReviewCategoryOptions(category) {
-  const categories = [noReviewCategory, ...rankedReviewCategories(readSaved()).map(({ name }) => name)];
+  const categories = [noReviewCategory, ...rankedReviewCategories(saved).map(({ name }) => name)];
   if (!categories.includes(category)) categories.push(category);
   categories.push(registerCategoryOption);
   reviewCategoryInput.replaceChildren(...categories.map((name) => new Option(name, name)));
@@ -219,7 +220,7 @@ reviewCategoryInput.addEventListener("change", () => {
   categoryDialog.showModal();
 });
 
-categoryRegisterForm.addEventListener("submit", (event) => {
+categoryRegisterForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const name = normalizeReviewCategory(categoryRegisterName.value);
   if (!name || reservedReviewCategory(name)) {
@@ -229,7 +230,7 @@ categoryRegisterForm.addEventListener("submit", (event) => {
   }
   let registered;
   try {
-    saveChanges((state) => {
+    await saveChanges((state) => {
       registered = rememberReviewCategory(state, name);
       return registered.state;
     });
@@ -380,8 +381,8 @@ function renderProfileSummary(container, account, profile) {
   renderProfileStats(container, saved, account);
 }
 
-function saveChanges(update) {
-  saved = updateSaved((state) => preserveTemperatureLevels(state, update(state)));
+async function saveChanges(update) {
+  saved = await updateSharedContent((state) => preserveTemperatureLevels(state, update(state)));
   renderNotificationActivity(saved);
   if (!authorProfile.hidden) renderProfileStats(authorProfile, saved, reviewAuthorId);
   renderAuthorTemperatures(reviewList, saved);
@@ -513,10 +514,10 @@ function renderAuthorTemperatures(container, state) {
   }
 }
 
-function deleteReview(review, error) {
+async function deleteReview(review, error) {
   error.textContent = "";
   try {
-    saveChanges((state) => {
+    await saveChanges((state) => {
       if (!activeAccount || !state.posts.some((post) => post.id === review.id && post.author === activeAccount)) {
         throw new Error("Review unavailable");
       }
@@ -806,7 +807,7 @@ function bindReviewHeart(control, reviewId, error, commentId = null) {
   const button = control.querySelector("[aria-pressed]");
   button.id = commentId ? `comment-heart-${reviewId}-${commentId}` : `review-heart-${reviewId}`;
   control.querySelector(".like-count").addEventListener("click", () => {
-    const state = readSaved();
+    const state = saved;
     likesTarget = { reviewId, commentId };
     likesSearch.value = "";
     renderReviewHeart(control, state);
@@ -814,7 +815,7 @@ function bindReviewHeart(control, reviewId, error, commentId = null) {
     likesDialog.showModal();
   });
 
-  button.addEventListener("click", () => {
+  button.addEventListener("click", async () => {
     const account = activeAccount;
     if (!account) {
       openAccountDialog({ reviewId, target: `#${CSS.escape(button.id)}` });
@@ -822,7 +823,7 @@ function bindReviewHeart(control, reviewId, error, commentId = null) {
     }
     error.textContent = "";
     try {
-      saveChanges((state) => {
+      await saveChanges((state) => {
         const review = findReview(state, reviewId);
         if (!review ||
           (commentId && !savedReviewComments(state, reviewId).some((comment) => comment.id === commentId && !comment.deleted))) {
@@ -869,10 +870,10 @@ function setupReviewDiscussion(card, reviewId) {
   commentButton.setAttribute("aria-controls", commentForm.id);
   if (activeAccount) avatar(commentForm.querySelector(".comment-avatar"), displayProfile(activeAccount), "mini");
 
-  function removeComment(comment, isReply) {
+  async function removeComment(comment, isReply) {
     error.textContent = "";
     try {
-      saveChanges((state) => {
+      await saveChanges((state) => {
         const current = savedReviewComments(state, reviewId);
         const target = current.find((entry) => entry.id === comment.id);
         if (!activeAccount || !target || target.deleted || target.author !== activeAccount || !findReview(state, reviewId)) {
@@ -993,7 +994,7 @@ function setupReviewDiscussion(card, reviewId) {
     commentPost.disabled = !commentField.value.trim();
     commentError.textContent = "";
   });
-  commentForm.addEventListener("submit", (event) => {
+  commentForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!activeAccount) return;
     const text = commentField.value.trim();
@@ -1009,7 +1010,7 @@ function setupReviewDiscussion(card, reviewId) {
       comment.replyToId = replyTo.id;
     }
     try {
-      saveChanges((state) => {
+      await saveChanges((state) => {
         const review = findReview(state, reviewId);
         if (!review ||
           (replyTo && !savedReviewComments(state, reviewId).some((entry) => entry.id === replyTo.id && !entry.deleted))) {
@@ -1200,17 +1201,17 @@ function canManageMembers() {
   return managerAccount !== null && activeAccount === managerAccount;
 }
 
-function approveMember(account) {
+async function approveMember(account) {
   if (!canManageMembers()) return;
   const status = byId("management-status");
   let message = "이미 처리된 신청이에요.";
   try {
-    saved = updateSaved((state) => {
-      const member = state.members?.[account];
-      if (!member || !isPendingMember(member)) return state;
+    const member = saved.members?.[account];
+    if (member && isPendingMember(member)) {
+      await cloudMembers.approve(account);
       message = `${member.name}님의 가입을 승인했어요.`;
-      return { ...state, members: { ...state.members, [account]: { ...member, approval: "approved" } } };
-    });
+    }
+    saved = await refreshSharedState();
   } catch {
     status.textContent = "승인 결과를 저장하지 못했어요. 다시 시도해 주세요.";
     return;
@@ -1226,10 +1227,8 @@ function renderMemberManagement() {
   const activityTable = byId("member-activity");
   byId("management-content").hidden = !canManage;
   byId("management-access").hidden = canManage;
-  byId("management-login").hidden = Boolean(activeAccount) || !managerAccount;
-  byId("management-access-note").textContent = managerAccount
-    ? "관리자 계정으로 로그인해 주세요."
-    : "이 브라우저에 등록된 관리자 프로필이 없어요.";
+  byId("management-login").hidden = canManage;
+  byId("management-access-note").textContent = "관리자 계정으로 로그인해 주세요.";
   if (!canManage) {
     pendingList.replaceChildren();
     activityTable.replaceChildren();
@@ -1404,11 +1403,9 @@ profileForm.addEventListener("submit", async (event) => {
     close.disabled = false;
   }
   try {
-    saveChanges((state) => {
-      const member = state.members[owner];
-      const profile = { ...member, signupName: member.signupName ?? member.name, name, photo };
-      return { ...state, members: { ...state.members, [owner]: profile } };
-    });
+    if (owner !== activeAccount) throw new Error("Account changed");
+    await cloudMembers.update({ name, photo });
+    saved = await refreshSharedState();
   } catch {
     profileError.textContent = "브라우저에 프로필을 저장하지 못했습니다.";
     return;
@@ -1530,7 +1527,6 @@ document.querySelectorAll("[data-close]").forEach((button) => {
 });
 async function openAccountDialog(request = null) {
   if (!await accountAccessReady) return;
-  saved = readSaved();
   reviewLoginRequest = request;
   accountError.hidden = true;
   const signedIn = Boolean(activeAccount);
@@ -1561,7 +1557,7 @@ function showMemberLoginError(message) {
   memberLoginError.textContent = message;
 }
 
-memberLoginForm.addEventListener("submit", (event) => {
+memberLoginForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const name = memberLoginName.value.trim();
   const month = Number(memberLoginMonth.value);
@@ -1571,22 +1567,30 @@ memberLoginForm.addEventListener("submit", (event) => {
     memberLoginName.focus();
     return;
   }
-  const matches = Object.entries(readSaved().members || {}).filter(([, profile]) =>
-    matchesMemberLogin(profile, name, month, day));
-  if (matches.length !== 1) {
-    const message = matches.length
-      ? "가입 정보가 같은 프로필이 여러 개 있어요. 관리자에게 문의해 주세요."
-      : "가입 정보를 찾지 못했어요. 가입할 때 사용한 브라우저와 이름, 생일을 확인해 주세요.";
-    showMemberLoginError(message);
-    return;
+  const submit = memberLoginForm.querySelector("[type=submit]");
+  if (submit.disabled) return;
+  submit.disabled = true;
+  try {
+    if (sharedAccount) await cloudMembers.signOut();
+    const result = await cloudMembers.signIn(name, month, day);
+    if (result !== "ok") {
+      showMemberLoginError(result === "limited"
+        ? "시도가 많아요. 잠시 후 다시 시도해 주세요."
+        : "가입 정보를 찾지 못했어요. 이름과 생일을 확인해 주세요.");
+      return;
+    }
+    saved = await refreshSharedState();
+    if (!hasAccount(sharedAccount)) {
+      showMemberLoginError("가입 승인 대기 중이에요. 관리자 승인 후 로그인할 수 있어요.");
+      return;
+    }
+    memberLoginError.hidden = true;
+    finishSignIn(sharedAccount);
+  } catch {
+    showMemberLoginError("서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.");
+  } finally {
+    submit.disabled = false;
   }
-  const [account, profile] = matches[0];
-  if (isPendingMember(profile)) {
-    showMemberLoginError("가입 승인 대기 중이에요. 관리자 승인 후 로그인할 수 있어요.");
-    return;
-  }
-  memberLoginError.hidden = true;
-  selectAccount(account, account === managerAccount);
 });
 
 memberLoginForm.addEventListener("input", () => {
@@ -1594,24 +1598,10 @@ memberLoginForm.addEventListener("input", () => {
   accountError.hidden = true;
 });
 
-function selectAccount(account, asManager = false) {
-  saved = readSaved();
-  if (account && (!hasAccount(account) || (account === managerAccount) !== asManager)) {
-    if (accountDialog.open) showMemberLoginError("로그인할 수 없어요. 가입 정보를 확인해 주세요.");
-    return;
-  }
+function finishSignIn(account) {
   const request = reviewLoginRequest;
-  if (!storeSignIn(account)) {
-    if (accountDialog.open) {
-      accountError.textContent = "로그인 상태를 저장하지 못했어요. 브라우저 저장 공간을 확인해 주세요.";
-      accountError.hidden = false;
-    } else {
-      byId("storage-status").hidden = false;
-    }
-    return;
-  }
   reviewLoginRequest = null;
-  activeAccount = account;
+  applySharedAccount();
   reviewView = new URL(window.location.href).searchParams.get("view") === "mine" ? "mine" : "all";
   accountDialog.close();
   render();
@@ -1641,12 +1631,48 @@ accountTrigger.addEventListener("click", () => openAccountDialog());
 returningMember.addEventListener("click", () => setReturningMembersVisible(memberLoginForm.hidden));
 myNavButton.addEventListener("click", () => openAccountDialog({ showProfileAfterLogin: true }));
 accountDialog.addEventListener("close", () => myNavButton.setAttribute("aria-expanded", String(accountDialog.open)));
-byId("management-login").addEventListener("click", () => {
-  if (isManagementPage && managerAccount && !activeAccount) selectAccount(managerAccount, true);
+byId("management-login").addEventListener("click", () => byId("admin-login-dialog").showModal());
+byId("admin-login-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector("[type=submit]");
+  const error = byId("admin-login-error");
+  if (submit.disabled) return;
+  submit.disabled = true;
+  error.hidden = true;
+  try {
+    await cloudMembers.adminSignIn(byId("admin-email").value.trim(), byId("admin-password").value);
+    saved = await refreshSharedState();
+    if (!sharedAdmin) {
+      await cloudMembers.signOut();
+      saved = await refreshSharedState();
+      throw new Error("Administrator required");
+    }
+    form.reset();
+    byId("admin-login-dialog").close();
+    finishSignIn(sharedAccount);
+  } catch {
+    error.textContent = "관리자 계정으로 로그인하지 못했어요. 이메일과 비밀번호를 확인해 주세요.";
+    error.hidden = false;
+  } finally {
+    submit.disabled = false;
+  }
 });
 byId("my-comments-login").addEventListener("click", () => openAccountDialog());
 byId("notifications-login").addEventListener("click", () => openAccountDialog());
-signOut.addEventListener("click", () => selectAccount(null));
+signOut.addEventListener("click", async () => {
+  signOut.disabled = true;
+  try {
+    await cloudMembers.signOut();
+    saved = await refreshSharedState();
+    finishSignIn(null);
+  } catch {
+    accountError.textContent = "로그아웃을 완료하지 못했어요. 다시 시도해 주세요.";
+    accountError.hidden = false;
+  } finally {
+    signOut.disabled = false;
+  }
+});
 byId("account-login-view").querySelector(".join-link").addEventListener("click", () => {
   if (!reviewLoginRequest?.place) return;
   try {
@@ -1674,24 +1700,6 @@ byId("profile-my-reviews").addEventListener("click", (event) => {
   const heading = byId("reviews-title");
   heading.focus();
   heading.scrollIntoView({ block: "start" });
-});
-window.addEventListener("storage", ({ key }) => {
-  if ((key === accountKey || key === null) && readSignIn() !== activeAccount) {
-    window.location.reload();
-    return;
-  }
-  if (key !== storageKey) return;
-  const state = readSaved();
-  if (isManagementPage || isCommunityPage || isMyCommentsPage || (accountDialog.open && !activeAccount)) saved = state;
-  if (isManagementPage) renderMemberManagement();
-  if (isCommunityPage) renderCommunity();
-  if (isMyCommentsPage) renderMyComments();
-  renderNotificationActivity(state);
-  for (const control of reviewList.querySelectorAll(".heart-control[data-review-id]")) renderReviewHeart(control, state);
-  if (likesDialog.open) renderLikedProfiles(state);
-  if (accountDialog.open && activeAccount) renderProfileStats(accountProfile, state, activeAccount);
-  if (!authorProfile.hidden) renderProfileStats(authorProfile, state, reviewAuthorId);
-  renderAuthorTemperatures(reviewList, state);
 });
 reviewForm.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -1760,7 +1768,7 @@ reviewForm.addEventListener("submit", async (event) => {
   }
   let staleReview = false;
   try {
-    saveChanges((state) => {
+    await saveChanges((state) => {
       if (!previous) {
         const review = { id: crypto.randomUUID(), author, date: new Date().toISOString(), ...updates };
         return { ...state, posts: [review, ...state.posts] };
@@ -1870,11 +1878,21 @@ accountAccessReady.then((ready) => {
   }
 });
 
-window.addEventListener("pageshow", ({ persisted }) => {
-  if (persisted && (readSignIn() !== activeAccount || JSON.stringify(saved) !== JSON.stringify(readSaved()))) {
-    window.location.reload();
+async function refreshWhenVisible() {
+  if (document.hidden || reviewList.contains(document.activeElement)
+      || document.querySelector("dialog[open]") || !await accountAccessReady) return;
+  try {
+    const state = await refreshSharedState();
+    if (JSON.stringify(state) === JSON.stringify(saved)) return;
+    saved = state;
+    applySharedAccount();
+    render();
+  } catch {
+    // A temporary connectivity issue should not erase the view.
   }
-});
+}
+document.addEventListener("visibilitychange", refreshWhenVisible);
+window.addEventListener("pageshow", ({ persisted }) => { if (persisted) refreshWhenVisible(); });
 
 if (pageUrl.searchParams.get("login") === "1") {
   pageUrl.searchParams.delete("login");

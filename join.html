@@ -12,7 +12,9 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..900&amp;display=swap">
   <link rel="stylesheet" href="./style.css?v=mobile-layout">
   <script src="./profile-data.js?v=member-login" defer></script>
-  <script src="./join.js?v=member-login" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous" defer></script>
+  <script src="./cloud-members.js?v=1" defer></script>
+  <script src="./join.js?v=shared-members" defer></script>
 </head>
 <body>
   <header class="top">
@@ -59,7 +61,7 @@
           </fieldset>
         </fieldset>
         <p id="join-error" class="error join-error" role="alert"></p>
-        <p class="muted join-note" id="join-storage-note">가입 신청은 이 브라우저에 저장되며, 관리자 승인 후 로그인할 수 있어요.</p>
+        <p class="muted join-note" id="join-storage-note">관리자 승인 후 가입할 때 입력한 이름과 생일로 어느 기기에서든 로그인할 수 있어요.</p>
         <button id="join-submit" class="primary join-submit" type="submit" disabled>가입 신청</button>
         <noscript><p class="error">가입을 하려면 브라우저에서 자바스크립트를 켜 주세요.</p></noscript>
       </form>

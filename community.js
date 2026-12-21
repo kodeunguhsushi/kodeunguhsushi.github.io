@@ -26,9 +26,9 @@ function showCommunityActionError(message = "") {
 
 function confirmCommunityTopicDeletion(topicId) {
   showCommunityActionError();
-  confirmDeletion("발제 삭제", "이 발제에 달린 댓글과 첨부 사진도 함께 삭제돼요.", () => {
+  confirmDeletion("발제 삭제", "이 발제에 달린 댓글과 첨부 사진도 함께 삭제돼요.", async () => {
     try {
-      saveChanges((state) => {
+      await saveChanges((state) => {
         const topic = communityTopics(state).find(({ id }) => id === topicId);
         if (!topic || !canEditCommunityTopic(topic)) throw new Error("Topic unavailable");
         const remaining = { ...state, communityComments: withoutEntry(state.communityComments, topicId) };
@@ -46,9 +46,9 @@ function confirmCommunityTopicDeletion(topicId) {
 
 function confirmCommunityCommentDeletion(topicId, commentId) {
   showCommunityActionError();
-  confirmDeletion("댓글 삭제", "댓글과 첨부 사진이 함께 삭제돼요.", () => {
+  confirmDeletion("댓글 삭제", "댓글과 첨부 사진이 함께 삭제돼요.", async () => {
     try {
-      saveChanges((state) => {
+      await saveChanges((state) => {
         const comments = state.communityComments?.[topicId] || [];
         const comment = comments.find(({ id }) => id === commentId);
         if (!activeAccount || !comment || comment.author !== activeAccount) throw new Error("Comment unavailable");
@@ -284,7 +284,7 @@ function setupCommunity() {
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && Date.now() >= nextCommunityDeadline) renderCommunity();
   });
-  topicForm.addEventListener("submit", (event) => {
+  topicForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!activeAccount) return;
     const title = topicName.value.trim();
@@ -298,7 +298,7 @@ function setupCommunity() {
     const topicId = previous?.id || crypto.randomUUID();
     let staleTopic = false;
     try {
-      saveChanges((state) => {
+      await saveChanges((state) => {
         const topics = state.communityTopics || [];
         if (!previous) {
           const topic = { id: topicId, author, title, body, date: new Date().toISOString() };
@@ -384,7 +384,7 @@ function setupCommunity() {
     try {
       for (const { file, url } of communityCommentAttachments) photos.push(file ? await makePhoto(file) : url);
       comment = previous ? { ...previous, body, photos } : { id: crypto.randomUUID(), author, date: new Date().toISOString(), body, photos };
-      saveChanges((state) => {
+      await saveChanges((state) => {
         const topic = communityTopics(state).find(({ id }) => id === topicId);
         if (!topic) throw new Error("Topic no longer exists");
         const comments = state.communityComments?.[topicId] || [];

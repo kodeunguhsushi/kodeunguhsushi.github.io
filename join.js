@@ -65,24 +65,12 @@ joinForm.addEventListener("submit", async (event) => {
     return;
   }
 
-  const account = "member-" + crypto.randomUUID();
   try {
-    if (Object.values(readSaved().members || {}).some((profile) => matchesMemberLogin(profile, name, month, day))) {
-      joinError.textContent = "이미 같은 닉네임과 생일로 가입한 프로필이 있어요. 기존 프로필로 로그인하거나 다른 닉네임을 입력해 주세요.";
-      joinFields.disabled = false;
-      joinSubmit.disabled = false;
-      joinName.focus();
-      return;
-    }
-    updateSaved((state) => ({
-      ...state,
-      members: {
-        ...state.members,
-        [account]: { name, signupName: name, photo, birthday: { month, day }, approval: "pending", requestedAt: new Date().toISOString() },
-      },
-    }));
-  } catch {
-    joinError.textContent = "브라우저에 프로필을 저장하지 못했어요. 저장 공간이나 사이트 설정을 확인해 주세요.";
+    await cloudMembers.create({ name, photo, month, day });
+  } catch (error) {
+    joinError.textContent = error.code === "23505"
+      ? "이미 가입한 정보예요. 로그인에서 이름과 생일을 입력해 주세요."
+      : "가입 신청을 저장하지 못했어요. 이미 로그인했다면 먼저 로그아웃해 주세요.";
     joinFields.disabled = false;
     joinSubmit.disabled = false;
     return;
@@ -95,7 +83,5 @@ joinForm.addEventListener("submit", async (event) => {
 });
 
 updateJoinPreview();
-profileDataReady.then((ready) => {
-  joinSubmit.disabled = !ready;
-  if (!ready) joinError.textContent = "브라우저 저장 공간을 확인한 후 새로고침해 주세요.";
-});
+joinSubmit.disabled = !cloudClient;
+if (!cloudClient) joinError.textContent = "서버에 연결하지 못했어요. 새로고침해 주세요.";
