@@ -26,6 +26,8 @@ let saved = sharedState;
 let activeAccount = null;
 let managerAccount = null;
 let accountAccessAvailable = false;
+let profileDetailsPending = false;
+let initialContentShown = false;
 
 function applySharedAccount() {
   managerAccount = sharedAdmin ? sharedAccount : null;
@@ -34,7 +36,15 @@ function applySharedAccount() {
 
 const accountAccessReady = browserAccessReady.then(async (allowed) => {
   if (!allowed && !isManagementPage) return false;
-  saved = await refreshSharedState();
+  const showEarly = !isManagementPage && !isAuthorPage && !isMyCommentsPage && !isNotificationsPage;
+  saved = await refreshSharedState(showEarly ? (state, account) => {
+    saved = state;
+    activeAccount = hasAccount(account, state) ? account : null;
+    accountAccessAvailable = allowed;
+    profileDetailsPending = true;
+    initialContentShown = true;
+    render();
+  } : undefined);
   applySharedAccount();
   accountAccessAvailable = allowed;
   return true;
@@ -507,6 +517,7 @@ function renderProfileStats(container, state, account) {
 }
 
 function renderAuthorTemperatures(container, state) {
+  if (profileDetailsPending) return;
   const badges = container.querySelectorAll(".author-temperature[data-author]");
   if (!badges.length) return;
   const activity = countReviewActivity(state);
@@ -1906,7 +1917,13 @@ if (isReviewPage) {
 }
 accountAccessReady.then(async (ready) => {
   byId("storage-status").hidden = ready || browserAccess.required;
-  render();
+  profileDetailsPending = false;
+  if (initialContentShown) {
+    byId("manage-link").hidden = !canManageMembers();
+    renderAuthorTemperatures(reviewList, saved);
+  } else {
+    render();
+  }
   if (isCommunityPage) focusLinkedCommunityComment();
   if (isReviewPage && pageUrl.hash.startsWith("#comment-")) {
     document.querySelector(".comment-item:target")?.scrollIntoView({ block: "center" });

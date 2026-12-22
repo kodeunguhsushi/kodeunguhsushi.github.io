@@ -80,30 +80,48 @@ async function cloudRows(table, fields, order) {
   }
 }
 
-async function refreshSharedState() {
+async function refreshSharedState(showContent) {
   return queueSharedWork(async () => {
-    const { session } = await cloudRequest(cloudClient.auth.getSession());
-    const [profiles, items, levels, account, birthday, admin] = await Promise.all([
+    const itemsRequest = cloudRows("sushi_content", "key,kind,parent_key,owner_id,payload,created_at", "key");
+    const sessionRequest = cloudRequest(cloudClient.auth.getSession()).then(({ session }) => session);
+    const contentRequest = Promise.all([
+      itemsRequest,
       cloudRows("sushi_members", "user_id,display_name,photo,approved,created_at", "user_id"),
-      cloudRows("sushi_content", "key,kind,parent_key,owner_id,payload,created_at", "key"),
-      cloudRows("sushi_temperatures", "user_id,heart_level", "user_id"),
-      session ? cloudRequest(cloudClient.rpc("sushi_current_member")) : null,
-      session ? cloudRequest(cloudClient.rpc("sushi_my_birthday")) : [],
-      session ? cloudRequest(cloudClient.rpc("sushi_is_admin")) : false,
-    ]);
+      sessionRequest.then((session) => session ? cloudRequest(cloudClient.rpc("sushi_current_member")) : null),
+    ]).then(([items, profiles, account]) => {
+      const rows = new Map(items.map((row) => [row.key, row]));
+      const members = Object.fromEntries(profiles.map((row) => [row.user_id, {
+        name: row.display_name, photo: row.photo, approval: row.approved ? "approved" : "pending", requestedAt: row.created_at,
+      }]));
+      return { account, rows, state: assembleSharedState(members, rows, account) };
+    });
+
+    async function loadDetails() {
+      const session = await sessionRequest;
+      const requests = [
+        cloudRows("sushi_temperatures", "user_id,heart_level", "user_id"),
+        session ? cloudRequest(cloudClient.rpc("sushi_my_birthday")) : [],
+        session ? cloudRequest(cloudClient.rpc("sushi_is_admin")) : false,
+      ];
+      if (!showContent) return Promise.all(requests);
+      // A failure in profile details must not block a loaded feed.
+      return (await Promise.allSettled(requests)).map((result) => result.value);
+    }
+
+    const detailsRequest = showContent ? contentRequest.then(({ state, account }) => {
+      showContent(state, account);
+      return loadDetails();
+    }) : loadDetails();
+    const [{ account, rows, state }, [levels, birthday, admin]] = await Promise.all([contentRequest, detailsRequest]);
+    if (state.members[account] && birthday?.length) state.members[account].birthday = birthday[0];
+    state.profileTemperatureLevels = Object.fromEntries((levels || []).map((row) => [row.user_id, row.heart_level]));
     sharedAccount = account;
     sharedAdmin = admin === true;
-    const members = Object.fromEntries(profiles.map((row) => [row.user_id, {
-      name: row.display_name, photo: row.photo, approval: row.approved ? "approved" : "pending", requestedAt: row.created_at,
-    }]));
-    if (members[account] && birthday.length) members[account].birthday = birthday[0];
-    contentRows = new Map(items.map((row) => [row.key, row]));
-    sharedState = assembleSharedState(members, contentRows, account);
-    sharedState.profileTemperatureLevels = Object.fromEntries(levels.map((row) => [row.user_id, row.heart_level]));
+    contentRows = rows;
+    sharedState = state;
     return sharedState;
   });
 }
-
 function scopedId(key) {
   return key.slice(key.indexOf(":") + 1);
 }
