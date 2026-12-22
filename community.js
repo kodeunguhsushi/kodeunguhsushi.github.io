@@ -666,18 +666,13 @@ function setupCommunity() {
           comment.replyToId = replyTo.id;
         }
         const nextComments = previous ? comments.map((entry) => entry.id === previous.id ? comment : entry) : [...comments, comment];
-        const updated = {
+        return {
           ...state,
           communityComments: {
             ...state.communityComments,
             [topicId]: nextComments,
           },
         };
-        if (previous) return updated;
-        return recordThreadNotification(updated, {
-          recipient: topic.author, actor: comment.author, source: "community", kind: "comment",
-          threadId: topicId, commentId: comment.id, date: comment.date,
-        });
       });
     } catch {
       if (staleComment) error.textContent = "댓글이 변경됐어요. 수정 창을 닫고 다시 열어 주세요.";

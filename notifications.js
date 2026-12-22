@@ -1,22 +1,5 @@
 const notificationRelativeTime = new Intl.RelativeTimeFormat("ko-KR");
 
-function recordThreadNotification(state, event, removed = false) {
-  const { recipient, actor, threadId, kind, source } = event;
-  if (!recipient || recipient === actor) return state;
-
-  const records = state.activityNotifications?.[recipient] || [];
-  const remaining = kind === "heart"
-    ? records.filter((record) => !(record.kind === kind && record.source === source
-      && record.threadId === threadId && record.actor === actor))
-    : records;
-  if (removed && remaining.length === records.length) return state;
-  const next = removed ? remaining : [
-    { id: crypto.randomUUID(), date: new Date().toISOString(), ...event },
-    ...remaining,
-  ];
-  return { ...state, activityNotifications: { ...state.activityNotifications, [recipient]: next } };
-}
-
 function notificationEntries(state) {
   if (!activeAccount) return [];
   const records = state.activityNotifications?.[activeAccount] || [];
@@ -24,37 +7,40 @@ function notificationEntries(state) {
   const reviews = new Map(state.posts.map((review) => [review.id, review]));
   const topics = new Map(communityTopics(state).map((topic) => [topic.id, topic]));
   return records.flatMap((record) => {
-    const { source, threadId, kind, commentId, actor } = record;
-    if (source === "community") {
-      const topic = topics.get(threadId);
-      const comment = state.communityComments?.[threadId]?.find(({ id }) => id === commentId);
-      if (!topic || topic.author !== activeAccount || !comment || comment.deleted) return [];
-      return [{
-        ...record,
-        title: topic.title,
-        url: communityCommentUrl(commentId),
-        preview: comment.body || (comment.photos?.length ? `사진 ${comment.photos.length}장` : ""),
-        thumbnail: comment.photos?.[0],
-      }];
-    }
-    const review = reviews.get(threadId);
-    if (!review || review.author !== activeAccount) return [];
-    const title = reviewRestaurantName(review);
-    const thumbnail = review.photos?.[0];
-    if (kind === "heart") {
-      return reviewLikes(state, threadId).includes(actor) ? [{ ...record, title, thumbnail, url: reviewPageUrl(threadId) }] : [];
-    }
-    const comment = savedReviewComments(state, threadId).find(({ id }) => id === commentId);
+    const { source, threadId, kind, commentId } = record;
+    const inCommunity = source === "community";
+    const thread = inCommunity ? topics.get(threadId) : reviews.get(threadId);
+    if (!thread) return [];
+    const title = inCommunity ? thread.title : reviewRestaurantName(thread);
+    const thumbnail = thread.photos?.[0];
+    if (!commentId) return [{ ...record, title, thumbnail, url: reviewPageUrl(threadId) }];
+
+    const comments = inCommunity ? state.communityComments?.[threadId] || [] : savedReviewComments(state, threadId);
+    const comment = comments.find(({ id }) => id === commentId);
     if (!comment || comment.deleted) return [];
-    return [{ ...record, title, thumbnail, url: reviewCommentUrl(threadId, commentId), preview: comment.text }];
+    const isReply = Boolean(comment.replyToId || comment.parentId);
+    return [{
+      ...record, title, isReply,
+      url: inCommunity ? communityCommentUrl(commentId) : reviewCommentUrl(threadId, commentId),
+      preview: inCommunity ? comment.body || (comment.photos?.length ? `사진 ${comment.photos.length}장` : "") : comment.text,
+      thumbnail: comment.photos?.[0] || thumbnail,
+    }];
   });
+}
+
+function notificationAction(entry) {
+  if (entry.kind === "heart") {
+    const target = entry.isReply ? "답글" : entry.commentId ? "댓글" : "후기";
+    return `이 ${target}에 하트를 눌렀어요.`;
+  }
+  return entry.isReply ? "이 답글을 남겼어요." : "이 댓글을 남겼어요.";
 }
 
 function groupNotificationEntries(entries) {
   const rows = [];
   const hearts = new Map();
   for (const entry of entries) {
-    const key = entry.kind === "heart" ? entry.threadId : null;
+    const key = entry.kind === "heart" ? JSON.stringify([entry.source, entry.threadId, entry.commentId]) : null;
     const matching = hearts.get(key);
     if (matching) {
       matching.push(entry);
@@ -134,9 +120,7 @@ function renderNotificationActivity(state) {
     const names = profiles.map(({ name }) => name + "님").join(", ");
     const remaining = group.length - profiles.length;
     item.querySelector(".notification-actor").textContent = remaining ? `${names} 외 ${remaining}명` : names;
-    item.querySelector(".notification-action").textContent = entry.kind === "heart"
-      ? "이 후기에 하트를 눌렀어요."
-      : "이 댓글을 남겼어요.";
+    item.querySelector(".notification-action").textContent = notificationAction(entry);
     const avatars = item.querySelector(".notification-avatars");
     for (const profile of profiles) {
       const portrait = document.createElement("span");

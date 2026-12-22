@@ -943,10 +943,7 @@ function bindReviewHeart(control, reviewId, error, commentId = null) {
           const reviewLikes = { ...state.commentLikes?.[reviewId], [commentId]: next };
           return { ...state, commentLikes: { ...state.commentLikes, [reviewId]: reviewLikes } };
         }
-        const updated = { ...state, likes: { ...state.likes, [reviewId]: next } };
-        return recordThreadNotification(updated, {
-          recipient: review.author, actor: account, source: "review", kind: "heart", threadId: reviewId,
-        }, removed);
+        return { ...state, likes: { ...state.likes, [reviewId]: next } };
       });
     } catch {
       error.textContent = "하트를 저장하지 못했어요. 다시 시도해 주세요.";
@@ -1143,14 +1140,10 @@ function setupReviewDiscussion(card, reviewId) {
           (replyTo && !savedReviewComments(state, reviewId).some((entry) => entry.id === replyTo.id && !entry.deleted))) {
           throw new Error("Reply target unavailable");
         }
-        const updated = {
+        return {
           ...state,
           comments: { ...state.comments, [reviewId]: [...(state.comments?.[reviewId] || []), comment] },
         };
-        return recordThreadNotification(updated, {
-          recipient: review.author, actor: comment.author, source: "review", kind: "comment",
-          threadId: reviewId, commentId: comment.id, date: comment.date,
-        });
       });
     } catch {
       commentError.textContent = "댓글을 저장하지 못했어요. 다시 시도해 주세요.";
@@ -2054,6 +2047,7 @@ accountAccessReady.then(async (ready) => {
   profileDetailsPending = false;
   if (initialContentShown) {
     byId("manage-link").hidden = !canManageMembers();
+    renderNotificationActivity(saved);
     renderAuthorTemperatures(reviewList, saved);
   } else {
     render();

@@ -63,6 +63,7 @@ let sharedState = { posts: [] };
 let sharedAccount = null;
 let sharedAdmin = false;
 let contentRows = new Map();
+let receivedCommunityHearts = [];
 let sharedWork = Promise.resolve();
 
 function queueSharedWork(work) {
@@ -122,7 +123,13 @@ async function refreshSharedState(showContent, firstContentRequest) {
       showContent(state, account);
       return loadDetails();
     }) : loadDetails();
-    const [{ account, rows, state }, [levels, birthday, admin]] = await Promise.all([contentRequest, detailsRequest]);
+    const heartRequest = contentRequest.then(({ account }) => account
+      ? cloudRows("sushi_topic_comment_hearts", "key,comment_key,owner_id,created_at,comment:sushi_content!inner(owner_id)", "key",
+        (query) => query.eq("comment.owner_id", account).neq("owner_id", account)).catch(() => null)
+      : []);
+    const [{ account, rows, state }, [levels, birthday, admin], hearts] = await Promise.all([contentRequest, detailsRequest, heartRequest]);
+    receivedCommunityHearts = hearts ?? (account === sharedAccount ? receivedCommunityHearts : []);
+    state.activityNotifications = deriveActivityNotifications(rows, account, receivedCommunityHearts);
     if (state.members[account] && birthday?.length) state.members[account].birthday = birthday[0];
     state.profileTemperatureLevels = Object.fromEntries((levels || []).map((row) => [row.user_id, row.heart_level]));
     sharedAccount = account;
@@ -140,11 +147,52 @@ function appendGrouped(groups, key, entry) {
   (groups[key] ??= []).push(entry);
 }
 
-function assembleSharedState(members, rows, account) {
+function deriveActivityNotifications(rows, account, communityHeartRows = []) {
+  if (!account) return {};
+  const entries = [];
+  const add = (event, thread, comment, kind, date = event.created_at) => {
+    const id = date ? `${event.key}:${date}` : event.key;
+    entries.push({
+      id, kind, date, source: thread.kind === "topic" ? "community" : "review",
+      actor: event.owner_id, threadId: scopedId(thread.key), commentId: comment && scopedId(comment.key),
+      read: rows.has(`seen:${account}:${id}`),
+    });
+  };
+  const addCommentHeart = (event, comment) => {
+    if (!comment || comment.owner_id !== account || comment.payload.deleted || event.owner_id === account) return;
+    const thread = rows.get(comment.parent_key);
+    if (thread) add(event, thread, comment, "heart");
+  };
+
+  for (const row of rows.values()) {
+    if (row.owner_id === account) continue;
+    if (row.kind === "review_heart") {
+      const review = rows.get(row.parent_key);
+      if (review?.owner_id === account) add(row, review, null, "heart");
+    } else if (row.kind === "review_comment" || row.kind === "topic_comment") {
+      if (row.payload.deleted) continue;
+      const thread = rows.get(row.parent_key);
+      if (!thread) continue;
+      const replyToId = row.payload.replyToId || row.payload.parentId;
+      const target = replyToId && rows.get(`${row.kind}:${replyToId}`);
+      const repliedToMember = target?.owner_id === account && target.parent_key === row.parent_key && !target.payload.deleted;
+      if (thread.owner_id === account || repliedToMember) add(row, thread, row, "comment");
+    } else if (row.kind === "comment_heart") {
+      addCommentHeart(row, rows.get(row.parent_key));
+    }
+  }
+  for (const heart of communityHeartRows) {
+    addCommentHeart({ ...heart, key: `topic_comment_heart:${heart.key}` }, rows.get(heart.comment_key));
+  }
+  entries.sort((left, right) => (right.date || "").localeCompare(left.date || "") || left.id.localeCompare(right.id));
+  return { [account]: entries };
+}
+
+function assembleSharedState(members, rows, account, communityHeartRows) {
   const state = {
     members, posts: [], comments: {}, likes: {}, commentLikes: {},
     communityTopics: [], communityComments: {}, registeredReviewCategories: [],
-    activityNotifications: {}, profileTemperatureLevels: {},
+    activityNotifications: deriveActivityNotifications(rows, account, communityHeartRows), profileTemperatureLevels: {},
   };
   const commentsByKey = new Map();
   const sortedRows = [...rows.values()].sort((first, second) => first.created_at.localeCompare(second.created_at));
@@ -170,17 +218,6 @@ function assembleSharedState(members, rows, account) {
         appendGrouped(reviewLikes, scopedId(row.parent_key), row.owner_id);
       }
     }
-    const source = row.kind === "topic_comment" ? "community" : "review";
-    const isHeart = row.kind === "review_heart";
-    if (!account || row.owner_id === account || !["review_heart", "review_comment", "topic_comment"].includes(row.kind)
-        || row.payload.deleted || rows.get(row.parent_key)?.owner_id !== account) continue;
-    const id = row.key + ":" + row.created_at;
-    const seenKey = "seen:" + account + ":" + id;
-    (state.activityNotifications[account] ??= []).unshift({
-      id, source, kind: isHeart ? "heart" : "comment", date: row.created_at,
-      actor: row.owner_id, threadId: scopedId(row.parent_key),
-      commentId: isHeart ? undefined : scopedId(row.key), read: rows.has(seenKey),
-    });
   }
   return state;
 }
@@ -299,7 +336,7 @@ function updateSharedContent(update) {
     }
     if (obsolete.length) await cloudClient.storage.from("sushi-photos").remove(obsolete);
     contentRows = revisions;
-    sharedState = assembleSharedState(sharedState.members, contentRows, sharedAccount);
+    sharedState = assembleSharedState(sharedState.members, contentRows, sharedAccount, receivedCommunityHearts);
     sharedState.profileTemperatureLevels = next.profileTemperatureLevels || {};
     return sharedState;
   });
