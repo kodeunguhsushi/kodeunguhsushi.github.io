@@ -100,7 +100,7 @@ function renderCommunityComment(comment, topicId) {
   photos.hidden = comment.photos.length === 0;
   photos.replaceChildren(...comment.photos.map((src, index) => {
     const thumbnail = document.createElement("img");
-    thumbnail.src = src;
+    setClubImage(thumbnail, src);
     thumbnail.alt = "";
     thumbnail.loading = "lazy";
     const button = document.createElement("button");
@@ -229,7 +229,7 @@ function renderCommunityCommentAttachments() {
   previews.replaceChildren(...communityCommentAttachments.map(({ url }, index) => {
     const item = document.createElement("li");
     const image = document.createElement("img");
-    image.src = url;
+    setClubImage(image, url);
     image.alt = `첨부 사진 ${index + 1}`;
     const remove = document.createElement("button");
     remove.type = "button";

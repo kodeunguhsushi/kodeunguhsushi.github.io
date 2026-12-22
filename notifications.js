@@ -157,7 +157,7 @@ function renderNotificationActivity(state) {
         image.remove();
         placeholder.removeAttribute("hidden");
       }, { once: true });
-      image.src = entry.thumbnail;
+      setClubImage(image, entry.thumbnail);
       placeholder.setAttribute("hidden", "");
       thumbnail.append(image);
     }

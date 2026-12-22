@@ -10,11 +10,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..900&amp;display=swap">
-  <link rel="stylesheet" href="./style.css?v=mobile-layout">
+  <link rel="stylesheet" href="./style.css?v=browser-access">
   <script src="./profile-data.js?v=member-login" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous" defer></script>
-  <script src="./cloud-members.js?v=1" defer></script>
-  <script src="./join.js?v=shared-members" defer></script>
+  <script src="./cloud-members.js?v=browser-access" defer></script>
+  <script src="./browser-access.js?v=1" defer></script>
+  <script src="./join.js?v=browser-access" defer></script>
 </head>
 <body>
   <header class="top">
@@ -71,5 +72,17 @@
       </div>
     </section>
   </main>
+  <dialog id="browser-access-dialog" aria-labelledby="browser-access-title">
+    <div class="dialog-head"><h2 id="browser-access-title">열람 비밀번호</h2></div>
+    <p class="muted">관리자가 공지한 네 자리를 입력해 주세요. 확인한 브라우저에서는 12시간 동안 열람할 수 있어요.</p>
+    <form class="member-login" id="browser-access-form">
+      <div>
+        <label for="browser-access-code">네 자리 비밀번호</label>
+        <input id="browser-access-code" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required autofocus>
+      </div>
+      <p class="error" id="browser-access-error" role="alert" hidden></p>
+      <button class="primary" type="submit">확인</button>
+    </form>
+  </dialog>
 </body>
 </html>

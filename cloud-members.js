@@ -27,8 +27,9 @@ const cloudMembers = {
       p_display_name: name, p_photo: photo, p_birth_month: month, p_birth_day: day,
     }));
   },
-  adminSignIn(email, password) {
-    return cloudRequest(cloudClient.auth.signInWithPassword({ email, password }));
+  async adminSignIn(email, password) {
+    await cloudRequest(cloudClient.auth.signInWithPassword({ email, password }));
+    await checkBrowserAccess();
   },
   update({ name, photo }) {
     return cloudRequest(cloudClient.rpc("sushi_update_member", { p_display_name: name, p_photo: photo }));
@@ -40,6 +41,7 @@ const cloudMembers = {
     const { session } = await cloudRequest(cloudClient.auth.getSession());
     if (session?.user.is_anonymous) await cloudRequest(cloudClient.rpc("sushi_end_member_session"));
     await cloudRequest(cloudClient.auth.signOut({ scope: "local" }));
+    await checkBrowserAccess();
   },
 };
 
@@ -201,7 +203,7 @@ async function uploadNewPhotos(row, uploaded) {
     const blob = await (await fetch(photo)).blob();
     const ext = blob.type === "image/webp" ? "webp" : "jpg";
     const path = sharedAccount + "/" + crypto.randomUUID() + "." + ext;
-    await cloudRequest(cloudClient.storage.from("sushi-photos").upload(path, blob));
+    await cloudRequest(cloudClient.storage.from("sushi-photos").upload(path, blob, {cacheControl: "0"}));
     uploaded.push(path);
     result.push(cloudClient.storage.from("sushi-photos").getPublicUrl(path).data.publicUrl);
   }

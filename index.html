@@ -22,16 +22,17 @@
   <link rel="preconnect" href="https://maps.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..900&amp;display=swap">
   <link rel="stylesheet" href="./maplibre-gl.css">
-  <link rel="stylesheet" href="./style.css?v=browser-guide">
+  <link rel="stylesheet" href="./style.css?v=browser-access">
   <script src="./kakao-maps.js" data-kakao-maps-key="9cca2c91d44d347af6a253d596c06b08" defer></script>
   <script src="./google-maps.js?v=map-search" data-google-maps-key="AIzaSyAsbT01iz8ZkPuL5cWgd87Yfi_LML6bKAY" data-google-map-id="b03e394f5cefa157fd13182b" defer></script>
   <script src="./profile-data.js?v=member-login" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous" defer></script>
-  <script src="./cloud-members.js?v=1" defer></script>
+  <script src="./cloud-members.js?v=browser-access" defer></script>
+  <script src="./browser-access.js?v=1" defer></script>
   <script src="./browser-guide.js?v=1" defer></script>
-  <script src="./community.js?v=shared-members" defer></script>
-  <script src="./notifications.js?v=shared-members" defer></script>
-  <script src="./app.js?v=account-header" defer></script>
+  <script src="./community.js?v=browser-access" defer></script>
+  <script src="./notifications.js?v=browser-access" defer></script>
+  <script src="./app.js?v=browser-access" defer></script>
   <script src="./maplibre-gl.js" defer></script>
   <script src="./banner-map.js?v=launch-cleanup" defer></script>
 </head>
@@ -98,7 +99,23 @@
       <div id="management-access" class="management-card" hidden>
         <p id="management-access-note"></p>
         <button class="primary" type="button" id="management-login" hidden>관리자 로그인</button>
+        <button class="primary" type="button" id="management-browser-unlock" hidden>열람 비밀번호 입력</button>
       </div>
+      <section class="management-card" id="management-browser-access" aria-labelledby="management-browser-access-title" hidden>
+        <div class="management-section-head">
+          <h2 id="management-browser-access-title">열람 비밀번호</h2>
+          <span class="muted" id="management-browser-access-state"></span>
+        </div>
+        <p class="muted">회원에게 공지할 네 자리를 설정하세요. 변경하면 기존 열람 승인이 만료돼요.</p>
+        <form class="member-login" id="management-browser-access-form">
+          <div>
+            <label for="management-browser-access-code">새 비밀번호</label>
+            <input id="management-browser-access-code" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password" required>
+          </div>
+          <button class="primary" type="submit">비밀번호 저장</button>
+          <p class="muted" id="management-browser-access-status" role="status"></p>
+        </form>
+      </section>
       <div id="management-content" hidden>
         <p class="sample-note">서버에 등록된 가입 신청과 회원 활동이에요.</p>
         <section class="management-card" aria-labelledby="pending-members-title">
@@ -231,6 +248,18 @@
       </button>
     </div>
   </nav>
+  <dialog id="browser-access-dialog" aria-labelledby="browser-access-title">
+    <div class="dialog-head"><h2 id="browser-access-title">열람 비밀번호</h2></div>
+    <p class="muted">관리자가 공지한 네 자리를 입력해 주세요. 확인한 브라우저에서는 12시간 동안 열람할 수 있어요.</p>
+    <form class="member-login" id="browser-access-form">
+      <div>
+        <label for="browser-access-code">네 자리 비밀번호</label>
+        <input id="browser-access-code" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required autofocus>
+      </div>
+      <p class="error" id="browser-access-error" role="alert" hidden></p>
+      <button class="primary" type="submit">확인</button>
+    </form>
+  </dialog>
   <dialog class="browser-guide" id="browser-guide" aria-labelledby="browser-guide-title" aria-describedby="browser-guide-description">
     <h2 id="browser-guide-title">평소 쓰는 브라우저로 여시겠어요?</h2>
     <p id="browser-guide-description">평소 쓰는 브라우저에서 열어 두면 나중에 더 쉽게 돌아올 수 있어요.</p>

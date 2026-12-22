@@ -35,6 +35,9 @@ button { color: inherit; cursor: pointer; }
 button:disabled { cursor: progress; opacity: .65; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 [hidden] { display: none !important; }
+.browser-access-locked > :not(#browser-access-dialog) { visibility: hidden; }
+#browser-access-dialog { width: min(400px, calc(100% - 28px)); }
+#browser-access-dialog::backdrop { background: var(--paper); }
 .frame { width: calc(100% - 36px); margin-inline: auto; }
 .top { border-bottom: 1px solid var(--rule); background: var(--panel); }
 .hero { background: var(--hero-surface); }

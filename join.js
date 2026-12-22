@@ -83,5 +83,6 @@ joinForm.addEventListener("submit", async (event) => {
 });
 
 updateJoinPreview();
-joinSubmit.disabled = !cloudClient;
-if (!cloudClient) joinError.textContent = "서버에 연결하지 못했어요. 새로고침해 주세요.";
+browserAccessReady.then((allowed) => { joinSubmit.disabled = !allowed; }).catch(() => {
+  joinError.textContent = "서버에 연결하지 못했어요. 새로고침해 주세요.";
+});

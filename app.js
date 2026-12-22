@@ -32,10 +32,11 @@ function applySharedAccount() {
   activeAccount = hasAccount(sharedAccount) ? sharedAccount : null;
 }
 
-const accountAccessReady = refreshSharedState().then((state) => {
-  saved = state;
+const accountAccessReady = browserAccessReady.then(async (allowed) => {
+  if (!allowed && !isManagementPage) return false;
+  saved = await refreshSharedState();
   applySharedAccount();
-  accountAccessAvailable = true;
+  accountAccessAvailable = allowed;
   return true;
 }).catch(() => false);
 
@@ -551,7 +552,7 @@ function createPhotoGallery(photos, wrapPhoto) {
     const slide = document.createElement("div");
     slide.className = "photo-slide";
     const image = document.createElement("img");
-    image.src = src;
+    setClubImage(image, src);
     image.alt = wrapPhoto ? "" : `후기 사진 ${index + 1}`;
     image.draggable = false;
     slide.append(wrapPhoto ? wrapPhoto(image, index) : image);
@@ -1229,8 +1230,13 @@ function renderMemberManagement() {
   const activityTable = byId("member-activity");
   byId("management-content").hidden = !canManage;
   byId("management-access").hidden = canManage;
-  byId("management-login").hidden = canManage;
-  byId("management-access-note").textContent = "관리자 계정으로 로그인해 주세요.";
+  byId("management-login").hidden = sharedAdmin;
+  byId("management-browser-unlock").hidden = !sharedAdmin || browserCanView();
+  byId("management-browser-access").hidden = !sharedAdmin;
+  byId("management-browser-access-state").textContent = browserAccess.required ? "사용 중" : "설정 전";
+  byId("management-access-note").textContent = sharedAdmin
+    ? "회원 활동을 보려면 열람 비밀번호를 입력해 주세요."
+    : "관리자 계정으로 로그인해 주세요.";
   if (!canManage) {
     pendingList.replaceChildren();
     activityTable.replaceChildren();
@@ -1465,7 +1471,7 @@ function renderReviewPhotoPreviews() {
   reviewPhotoPreviews.replaceChildren(...photos.map((src, index) => {
     const item = document.createElement("li");
     const photo = document.createElement("img");
-    photo.src = src;
+    setClubImage(photo, src);
     photo.alt = `후기 사진 ${index + 1}`;
     const remove = document.createElement("button");
     remove.type = "button";
@@ -1575,6 +1581,11 @@ memberLoginForm.addEventListener("submit", async (event) => {
   try {
     if (sharedAccount) await cloudMembers.signOut();
     const result = await cloudMembers.signIn(name, month, day);
+    if (result === "access_required") {
+      accountDialog.close();
+      showBrowserAccessGate();
+      return;
+    }
     if (result === "admin_verification") {
       accountDialog.close();
       showAdminLogin(true);
@@ -1650,6 +1661,12 @@ function showAdminLogin(fromMemberForm = false) {
 }
 
 byId("management-login").addEventListener("click", () => showAdminLogin());
+byId("management-browser-unlock").addEventListener("click", showBrowserAccessGate);
+if (isManagementPage && pageUrl.searchParams.get("access") === "saved") {
+  byId("management-browser-access-status").textContent = "열람 비밀번호를 저장했어요. 공지한 비밀번호로 접속할 수 있어요.";
+  pageUrl.searchParams.delete("access");
+  history.replaceState(null, "", pageUrl);
+}
 byId("admin-login-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = event.currentTarget;
@@ -1668,7 +1685,7 @@ byId("admin-login-form").addEventListener("submit", async (event) => {
     }
     form.reset();
     byId("admin-login-dialog").close();
-    if (!isManagementPage) {
+    if (!isManagementPage || !browserCanView()) {
       location.assign("./?manage=1");
       return;
     }
@@ -1888,7 +1905,7 @@ if (isReviewPage) {
   byId("review-section-head").classList.add("sr-only");
 }
 accountAccessReady.then((ready) => {
-  byId("storage-status").hidden = ready;
+  byId("storage-status").hidden = ready || browserAccess.required;
   render();
   if (isCommunityPage) focusLinkedCommunityComment();
   if (isReviewPage && pageUrl.hash.startsWith("#comment-")) {
@@ -1922,7 +1939,7 @@ if (loginEntry === "1" || (isManagementPage && loginEntry === "admin")) {
   history.replaceState(null, "", pageUrl);
   if (loginEntry === "admin") {
     accountAccessReady.then((ready) => {
-      if (ready) showAdminLogin();
+      if (ready && !sharedAdmin) showAdminLogin();
     });
   } else {
     openAccountDialog();
