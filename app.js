@@ -25,6 +25,7 @@ const profileTemperatureBands = [
 let saved = sharedState;
 let activeAccount = null;
 let managerAccount = null;
+let accountAccessAvailable = false;
 
 function applySharedAccount() {
   managerAccount = sharedAdmin ? sharedAccount : null;
@@ -34,6 +35,7 @@ function applySharedAccount() {
 const accountAccessReady = refreshSharedState().then((state) => {
   saved = state;
   applySharedAccount();
+  accountAccessAvailable = true;
   return true;
 }).catch(() => false);
 
@@ -1293,7 +1295,7 @@ function renderMemberManagement() {
 function render() {
   const signedIn = Boolean(activeAccount);
   byId("manage-link").hidden = !canManageMembers();
-  accountTrigger.hidden = signedIn;
+  accountTrigger.hidden = !accountAccessAvailable || signedIn;
   renderNotificationActivity(saved);
   byId("edit-profile").hidden = !signedIn;
   if (isManagementPage) {
