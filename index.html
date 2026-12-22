@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="preconnect" href="https://hcbsmnjkhaphiznxssst.supabase.co" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..900&amp;display=swap" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="./style.css?v=main-popular-button">
+  <link rel="stylesheet" href="./style.css?v=popular-heart-summary">
   <script src="./kakao-maps.js" data-kakao-maps-key="9cca2c91d44d347af6a253d596c06b08" defer></script>
   <script src="./google-maps.js?v=map-startup" data-google-maps-key="AIzaSyAsbT01iz8ZkPuL5cWgd87Yfi_LML6bKAY" data-google-map-id="b03e394f5cefa157fd13182b" defer></script>
   <script src="./profile-data.js?v=photo-placeholder" defer></script>
@@ -31,9 +31,9 @@
   <script src="./cloud-members.js?v=feed-topic-daily" defer></script>
   <script src="./browser-access.js?v=photo-placeholder" defer></script>
   <script src="./browser-guide.js?v=show-once" defer></script>
-  <script src="./community.js?v=popular-rankings" defer></script>
+  <script src="./community.js?v=popular-heart-summary" defer></script>
   <script src="./notifications.js?v=photo-placeholder" defer></script>
-  <script src="./popular.js?v=popular-rankings" defer></script>
+  <script src="./popular.js?v=popular-heart-summary" defer></script>
   <script src="./app.js?v=main-popular-button" defer></script>
   <script src="./banner-map.js?v=map-startup" defer></script>
 </head>
@@ -216,7 +216,7 @@
             <div class="review-view ranking-filters" id="member-ranking-filters" role="group" aria-label="멤버 랭킹 기준">
               <button type="button" data-metric="reviews" aria-pressed="true">후기왕</button>
               <button type="button" data-metric="comments" aria-pressed="false">댓글왕</button>
-              <button type="button" data-metric="sentHearts" aria-pressed="false">하트왕</button>
+              <button type="button" data-metric="hearts" aria-pressed="false">하트왕</button>
             </div>
             <p class="muted" id="member-ranking-empty" hidden>아직 이 부문의 활동이 없어요.</p>
             <ol class="ranking-list" id="member-ranking-list" aria-labelledby="member-ranking-title"></ol>
@@ -626,7 +626,7 @@
     <li class="ranking-row">
       <span class="ranking-position"></span>
       <a class="ranking-identity"><span class="avatar mini" aria-hidden="true"></span><strong></strong></a>
-      <span class="ranking-score"></span>
+      <span class="ranking-score"><strong class="ranking-total"></strong><small class="ranking-breakdown" hidden></small></span>
     </li>
   </template>
   <template id="popular-review-template">
@@ -634,6 +634,7 @@
       <span class="ranking-position"></span>
       <a class="ranking-identity popular-review-link"><strong></strong><span class="muted popular-review-author"></span></a>
       <span class="ranking-score"></span>
+      <p class="popular-review-summary muted" hidden></p>
     </li>
   </template>
   <template id="review-template">

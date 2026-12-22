@@ -41,7 +41,7 @@ function refreshCommunityHearts() {
     if (JSON.stringify([...next]) === JSON.stringify([...communityHearts])) return;
     communityHearts = next;
     if (isCommunityPage) renderCommunity();
-    else if (isPopularPage && activeAccount && memberRankingMetric === "sentHearts") renderMemberRanking();
+    else if (isPopularPage && activeAccount && memberRankingMetric === "hearts") renderMemberRanking();
   }).catch(() => {}).finally(() => { communityHeartRequest = null; });
 }
 

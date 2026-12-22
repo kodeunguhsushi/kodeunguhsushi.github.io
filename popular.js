@@ -1,5 +1,8 @@
 const popularReviewWindow = 7 * 24 * 60 * 60 * 1000;
-const memberRankingLabels = { reviews: "후기", comments: "댓글", sentHearts: "하트" };
+const memberRankingLabels = { reviews: "후기", comments: "댓글", hearts: "하트" };
+const popularReviewSummaryLimit = 120;
+const popularReviewSentences = typeof Intl.Segmenter === "function"
+  ? new Intl.Segmenter("ko", { granularity: "sentence" }) : null;
 let memberRankingMetric = "reviews";
 
 function rankPopularReviews(reviews, rows, now) {
@@ -21,11 +24,32 @@ function rankPopularReviews(reviews, rows, now) {
     .slice(0, 5);
 }
 
+function summarizePopularReview({ body, title }) {
+  const text = body?.trim() || title?.trim() || "";
+  const sentences = text.split(/\r?\n/).flatMap((line) => {
+    const paragraph = line.replace(/\s+/g, " ").trim();
+    if (!paragraph) return [];
+    return popularReviewSentences
+      ? Array.from(popularReviewSentences.segment(paragraph), ({ segment }) => segment.trim())
+      : [paragraph];
+  });
+  const summary = sentences.slice(0, 2).join(" ");
+  const characters = Array.from(summary);
+  if (characters.length <= popularReviewSummaryLimit) return summary;
+  return characters.slice(0, popularReviewSummaryLimit - 1).join("").trimEnd() + "…";
+}
+
 function renderMemberRanking() {
   const activity = countMemberActivity(saved, { includeCommunity: true });
+  const isHeartRanking = memberRankingMetric === "hearts";
   const ranked = Object.keys(saved.members || {})
     .filter((account) => hasAccount(account))
-    .map((account) => ({ account, profile: displayProfile(account), count: activity.get(account)?.[memberRankingMetric] || 0 }))
+    .map((account) => {
+      const stats = activity.get(account);
+      const { sentHearts = 0, receivedHearts = 0 } = stats || {};
+      const count = isHeartRanking ? sentHearts + receivedHearts : stats?.[memberRankingMetric] || 0;
+      return { account, profile: displayProfile(account), count, sentHearts, receivedHearts };
+    })
     .filter(({ count }) => count > 0)
     .sort((left, right) => right.count - left.count
       || left.profile.name.localeCompare(right.profile.name, "ko-KR")
@@ -33,7 +57,7 @@ function renderMemberRanking() {
   const unit = memberRankingLabels[memberRankingMetric];
   let rank = 0;
   byId("member-ranking-empty").hidden = ranked.length > 0;
-  byId("member-ranking-list").replaceChildren(...ranked.map(({ account, profile, count }, index) => {
+  byId("member-ranking-list").replaceChildren(...ranked.map(({ account, profile, count, sentHearts, receivedHearts }, index) => {
     if (index === 0 || count !== ranked[index - 1].count) rank = index + 1;
     const item = byId("member-ranking-template").content.firstElementChild.cloneNode(true);
     item.querySelector(".ranking-position").textContent = `${rank}위`;
@@ -41,7 +65,12 @@ function renderMemberRanking() {
     link.href = reviewAuthorUrl(account);
     avatar(link.querySelector(".avatar"), profile, "mini");
     link.querySelector("strong").textContent = profile.name;
-    item.querySelector(".ranking-score").textContent = `${unit} ${count.toLocaleString("ko-KR")}개`;
+    item.querySelector(".ranking-total").textContent = `${unit} ${count.toLocaleString("ko-KR")}개`;
+    if (isHeartRanking) {
+      const breakdown = item.querySelector(".ranking-breakdown");
+      breakdown.textContent = `보낸 ${sentHearts.toLocaleString("ko-KR")} · 받은 ${receivedHearts.toLocaleString("ko-KR")}`;
+      breakdown.hidden = false;
+    }
     return item;
   }));
 }
@@ -57,7 +86,7 @@ function renderPopularPage() {
   }
 
   renderMemberRanking();
-  if (memberRankingMetric === "sentHearts") refreshCommunityHearts();
+  if (memberRankingMetric === "hearts") refreshCommunityHearts();
 
   const reviews = rankPopularReviews(saved.posts, contentRows.values(), Date.now());
   byId("popular-review-empty").hidden = reviews.length > 0;
@@ -69,6 +98,9 @@ function renderPopularPage() {
     link.querySelector("strong").textContent = reviewRestaurantName(review);
     link.querySelector(".popular-review-author").textContent = displayProfile(review.author).name;
     item.querySelector(".ranking-score").textContent = `하트 ${hearts.toLocaleString("ko-KR")} · 댓글 ${comments.toLocaleString("ko-KR")}`;
+    const summary = item.querySelector(".popular-review-summary");
+    summary.textContent = summarizePopularReview(review);
+    summary.hidden = !summary.textContent;
     return item;
   }));
 }
@@ -80,7 +112,7 @@ function setupPopularPage() {
       memberRankingMetric = button.dataset.metric;
       for (const option of buttons) option.setAttribute("aria-pressed", String(option === button));
       renderMemberRanking();
-      if (memberRankingMetric === "sentHearts") refreshCommunityHearts();
+      if (memberRankingMetric === "hearts") refreshCommunityHearts();
     });
   }
   byId("popular-login").addEventListener("click", () => openAccountDialog());
