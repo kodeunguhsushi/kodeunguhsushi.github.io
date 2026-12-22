@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="preconnect" href="https://hcbsmnjkhaphiznxssst.supabase.co" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..900&amp;display=swap" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="./style.css?v=popular-heart-summary">
+  <link rel="stylesheet" href="./style.css?v=popular-review-overview">
   <script src="./kakao-maps.js" data-kakao-maps-key="9cca2c91d44d347af6a253d596c06b08" defer></script>
   <script src="./google-maps.js?v=map-startup" data-google-maps-key="AIzaSyAsbT01iz8ZkPuL5cWgd87Yfi_LML6bKAY" data-google-map-id="b03e394f5cefa157fd13182b" defer></script>
   <script src="./profile-data.js?v=photo-placeholder" defer></script>
@@ -33,7 +33,7 @@
   <script src="./browser-guide.js?v=show-once" defer></script>
   <script src="./community.js?v=popular-heart-summary" defer></script>
   <script src="./notifications.js?v=photo-placeholder" defer></script>
-  <script src="./popular.js?v=popular-heart-summary" defer></script>
+  <script src="./popular.js?v=popular-review-overview" defer></script>
   <script src="./app.js?v=main-popular-button" defer></script>
   <script src="./banner-map.js?v=map-startup" defer></script>
 </head>
@@ -632,7 +632,10 @@
   <template id="popular-review-template">
     <li class="ranking-row">
       <span class="ranking-position"></span>
-      <a class="ranking-identity popular-review-link"><strong></strong><span class="muted popular-review-author"></span></a>
+      <a class="ranking-identity popular-review-link">
+        <span class="popular-review-heading"><strong></strong><span class="review-category"></span></span>
+        <span class="muted popular-review-author"></span>
+      </a>
       <span class="ranking-score"></span>
       <p class="popular-review-summary muted" hidden></p>
     </li>

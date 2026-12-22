@@ -141,7 +141,9 @@ button:disabled { cursor: progress; opacity: .65; }
 .ranking-score { color: var(--muted); font-size: .78rem; font-weight: 750; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ranking-breakdown { display: block; font-size: .72rem; text-align: end; }
 .popular-review-link { display: grid; gap: 2px; }
-.popular-review-summary { grid-column: 2 / -1; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+.popular-review-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 6px; min-width: 0; }
+.popular-review-heading .review-category { margin-top: 0; }
+.popular-review-summary { grid-column: 2 / -1; line-height: 1.55; overflow-wrap: anywhere; }
 .member-management h1 { margin-bottom: 8px; font-size: 1.6rem; }
 .management-card { margin-bottom: 16px; padding: 12px; border: 1px solid var(--rule); border-radius: 16px; background: var(--panel); }
 .management-section-head, .pending-members li { display: flex; align-items: center; gap: 8px; }
