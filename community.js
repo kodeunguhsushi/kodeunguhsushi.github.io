@@ -293,6 +293,10 @@ function renderFeedCommunityTopic() {
   const label = document.createElement("p");
   label.className = "small-label feed-community-label";
   label.textContent = "요즘 커뮤니티에서 핫한 글";
+  const icon = document.createElement("span");
+  icon.setAttribute("aria-hidden", "true");
+  icon.textContent = "🔥";
+  label.append(" ", icon);
   card.prepend(label);
   card.querySelector(".community-card-actions").remove();
   const link = document.createElement("a");
