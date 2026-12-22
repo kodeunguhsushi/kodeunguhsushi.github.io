@@ -76,7 +76,6 @@ const firstContentRequest = feedStartupRequest.then((startup) => {
 let reviewView = pageUrl.searchParams.get("view") === "mine" ? "mine" : "all";
 let reviewLoginRequest = null;
 const mapReviewSignupKey = "godeungeo-live-map-review-signup";
-const openCommentForms = new Set();
 const replyTargets = new Map();
 
 const byId = (id) => document.getElementById(id);
@@ -97,6 +96,7 @@ const signOut = byId("sign-out");
 const reviewViewButtons = [...document.querySelectorAll("[data-view]")];
 const reviewList = byId("review-list");
 const reviewTemplate = byId("review-template");
+const reviewDiscussionTemplate = byId("review-discussion-template");
 const commentTemplate = byId("comment-template");
 const reviewDialog = byId("review-dialog");
 const photoDialog = byId("photo-dialog");
@@ -945,11 +945,19 @@ function bindReviewHeart(control, reviewId, error, commentId = null) {
   renderReviewHeart(control, saved);
 }
 
+function countReviewComments(comments = []) {
+  let count = 0;
+  for (const comment of comments) {
+    if (!comment.deleted) count++;
+  }
+  return count;
+}
+
 function setupReviewDiscussion(card, reviewId) {
-  const reviewHearts = card.querySelector(".heart-control");
   const commentButton = card.querySelector(".comment-open");
   const commentCount = card.querySelector(".comment-count");
   const commentPanel = card.querySelector(".discussion");
+  const commentEmpty = commentPanel.querySelector(".review-comments-empty");
   const commentList = card.querySelector(".comment-list");
   const commentForm = card.querySelector(".comment-form");
   const commentField = commentForm.querySelector("textarea");
@@ -960,7 +968,6 @@ function setupReviewDiscussion(card, reviewId) {
   const error = card.querySelector(".review-action-error");
   let commentsById = new Map();
 
-  card.id = `review-${reviewId}`;
   commentForm.id = `comment-form-${reviewId}`;
   commentButton.setAttribute("aria-controls", commentForm.id);
   if (activeAccount) avatar(commentForm.querySelector(".comment-avatar"), displayProfile(activeAccount), "mini");
@@ -999,7 +1006,7 @@ function setupReviewDiscussion(card, reviewId) {
     const row = commentTemplate.content.firstElementChild.cloneNode(true);
     const text = row.querySelector(".comment-text");
     row.dataset.commentId = comment.id;
-    if (isReviewPage) row.id = reviewCommentAnchor(reviewId, comment.id);
+    row.id = reviewCommentAnchor(reviewId, comment.id);
     if (comment.deleted) {
       row.classList.add("comment-deleted");
       row.querySelector(".comment-profile-link").hidden = true;
@@ -1013,7 +1020,6 @@ function setupReviewDiscussion(card, reviewId) {
     row.querySelector(".comment-profile-link").href = reviewAuthorUrl(comment.author);
     row.querySelector(".author-temperature").dataset.author = comment.author;
     text.textContent = comment.text;
-    if (!isReviewPage) text.href = reviewCommentUrl(reviewId, comment.id);
     const replyTo = commentsById.get(comment.replyToId || comment.parentId);
     if (replyTo && !replyTo.deleted) {
       const mention = row.querySelector(".comment-mention");
@@ -1065,7 +1071,7 @@ function setupReviewDiscussion(card, reviewId) {
       replies.append(renderComment(comment));
       replies.hidden = false;
     }
-    const activeComments = comments.filter((comment) => !comment.deleted).length;
+    const activeComments = countReviewComments(comments).toLocaleString("ko-KR");
     commentCount.textContent = activeComments;
     commentButton.setAttribute("aria-label", `댓글 달기, 댓글 ${activeComments}개`);
     commentList.hidden = roots.size === 0;
@@ -1074,20 +1080,21 @@ function setupReviewDiscussion(card, reviewId) {
   }
 
   function updateCommentPanel() {
-    const composing = Boolean(activeAccount) && (isReviewPage || openCommentForms.has(reviewId));
+    const composing = Boolean(activeAccount);
     const replyTo = commentsById.get(replyTargets.get(reviewId));
     replyContext.hidden = !replyTo;
     replyContextName.textContent = replyTo ? `${displayProfile(replyTo.author).name}님에게 답글` : "";
     commentField.placeholder = replyTo ? "답글 달기…" : "댓글 달기…";
     commentForm.hidden = !composing;
-    commentPanel.hidden = !composing && commentList.hidden;
+    const linkedDiscussion = pageUrl.hash === "#review-comments";
+    commentEmpty.hidden = !linkedDiscussion || composing || !commentList.hidden;
+    commentPanel.hidden = !composing && commentList.hidden && commentEmpty.hidden;
     commentButton.setAttribute("aria-expanded", String(composing));
   }
 
   function openComposer(commentId = null) {
     if (commentId) replyTargets.set(reviewId, commentId);
     else replyTargets.delete(reviewId);
-    openCommentForms.add(reviewId);
     if (!activeAccount) {
       openAccountDialog({ reviewId, target: ".comment-form textarea" });
       return;
@@ -1145,13 +1152,13 @@ function setupReviewDiscussion(card, reviewId) {
     announce.textContent = replyTo ? "답글을 등록했어요." : "댓글을 등록했어요.";
   });
 
-  bindReviewHeart(reviewHearts, reviewId, error);
   renderComments();
   updateCommentPanel();
 }
 
 function renderReview(review, preloadCover = false) {
   const card = reviewTemplate.content.firstElementChild.cloneNode(true);
+  card.id = `review-${review.id}`;
   const profile = displayProfile(review.author);
   avatar(card.querySelector(".avatar"), profile, "mini");
   card.querySelector(".author").textContent = profile.name;
@@ -1218,7 +1225,19 @@ function renderReview(review, preloadCover = false) {
     if (sharedPhoto) requestAnimationFrame(() => goTo(Number(sharedPhoto[1]) - 1));
   }
 
-  setupReviewDiscussion(card, review.id);
+  bindReviewHeart(card.querySelector(".heart-control"), review.id, card.querySelector(".review-action-error"));
+  const commentsLink = card.querySelector(".review-comments-link");
+  if (isReviewPage) {
+    const discussion = reviewDiscussionTemplate.content.cloneNode(true);
+    card.querySelector(".review-actions").append(discussion.querySelector(".comment-open"));
+    commentsLink.replaceWith(discussion);
+    setupReviewDiscussion(card, review.id);
+  } else {
+    const count = countReviewComments(saved.comments?.[review.id]).toLocaleString("ko-KR");
+    commentsLink.href = reviewUrl + "#review-comments";
+    commentsLink.textContent = `댓글 ${count}개`;
+    commentsLink.setAttribute("aria-label", `${restaurantName} 댓글 ${count}개 보기`);
+  }
   if (isReviewPage && activeAccount === review.author && saved.posts.some((post) => post.id === review.id)) {
     card.querySelector(".review-owner-actions").hidden = false;
     card.querySelector(".review-edit").addEventListener("click", () => openReviewForm(review));
@@ -2016,7 +2035,9 @@ accountAccessReady.then(async (ready) => {
     render();
   }
   if (isCommunityPage) focusLinkedCommunityDiscussion();
-  if (isReviewPage && pageUrl.hash.startsWith("#comment-")) {
+  if (isReviewPage && pageUrl.hash === "#review-comments") {
+    byId("review-comments")?.scrollIntoView({ block: "start" });
+  } else if (isReviewPage && pageUrl.hash.startsWith("#comment-")) {
     document.querySelector(".comment-item:target")?.scrollIntoView({ block: "center" });
   }
   if (activeAccount) {
