@@ -49,6 +49,10 @@ button:disabled { cursor: progress; opacity: .65; }
 .top .secondary { min-height: 42px; border-color: transparent; background: var(--accent-light); color: var(--accent-ink); }
 .top .secondary:hover { border-color: var(--field); }
 .top-account-actions { display: flex; align-items: center; gap: 8px; }
+@media (max-width: 360px) {
+  .top-content, .top-account-actions { gap: 6px; }
+  .top-account-actions .secondary { padding-inline: 10px; }
+}
 .member-login { display: grid; gap: 12px; margin-top: 16px; }
 .member-login label:not(.sr-only) { margin-top: 0; }
 .member-login .error { margin: 0; }

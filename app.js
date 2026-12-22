@@ -80,6 +80,8 @@ const mapReviewSignupKey = "godeungeo-live-map-review-signup";
 const replyTargets = new Map();
 
 const byId = (id) => document.getElementById(id);
+const popularLink = byId("popular-link");
+popularLink.hidden = isManagementPage;
 const accountTrigger = byId("account-trigger");
 const myNavButton = byId("bottom-my");
 const accountDialog = byId("account-dialog");
@@ -1432,15 +1434,9 @@ function renderMemberManagement() {
   }));
 }
 
-function renderTopAccountLinks() {
-  const canManage = canManageMembers();
-  byId("manage-link").hidden = !canManage;
-  byId("popular-link").hidden = isManagementPage || !activeAccount;
-}
-
 function render() {
   const signedIn = Boolean(activeAccount);
-  renderTopAccountLinks();
+  byId("manage-link").hidden = !canManageMembers();
   accountTrigger.hidden = !accountAccessAvailable || signedIn;
   renderNotificationActivity(saved);
   byId("edit-profile").hidden = !signedIn;
@@ -1970,7 +1966,7 @@ if (isPopularPage) {
   byId("site-hero").hidden = true;
   byId("reviews").hidden = true;
   byId("popular").hidden = false;
-  byId("popular-link").setAttribute("aria-current", "page");
+  popularLink.setAttribute("aria-current", "page");
   document.title = "인기글 · 고등어봉초밥";
   setupPopularPage();
 }
@@ -2057,7 +2053,7 @@ accountAccessReady.then(async (ready) => {
   byId("storage-status").hidden = ready || browserAccess.required;
   profileDetailsPending = false;
   if (initialContentShown) {
-    renderTopAccountLinks();
+    byId("manage-link").hidden = !canManageMembers();
     renderAuthorTemperatures(reviewList, saved);
   } else {
     render();
