@@ -12,12 +12,18 @@ const browserGuideReady = (async () => {
   if (typeof guide?.showModal !== "function") return;
 
   const seenKey = "godeungeo-browser-guide-seen";
-  const visit = browserAccess.required ? browserAccess.expires_at : "1";
   try {
-    if (localStorage.getItem(seenKey) === visit) return;
-    localStorage.setItem(seenKey, visit);
+    if (localStorage.getItem(seenKey)) return;
   } catch {
     // The guide is still available if this browser disables storage.
+  }
+
+  function markGuideSeen() {
+    try {
+      localStorage.setItem(seenKey, "1");
+    } catch {
+      // Dismissing the guide still works without storage.
+    }
   }
 
   const instructions = document.getElementById("browser-guide-instructions");
@@ -44,7 +50,13 @@ const browserGuideReady = (async () => {
       status.textContent = "주소를 길게 눌러 복사한 뒤 평소 쓰는 브라우저에서 열어 주세요.";
     }
   });
-  const dismissed = new Promise((resolve) => guide.addEventListener("close", resolve, { once: true }));
+  guide.addEventListener("click", markGuideSeen, { once: true });
+  const dismissed = new Promise((resolve) => {
+    guide.addEventListener("close", () => {
+      markGuideSeen();
+      resolve();
+    }, { once: true });
+  });
   guide.showModal();
   await dismissed;
 })().catch(() => {});
