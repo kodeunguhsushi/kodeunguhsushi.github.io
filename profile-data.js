@@ -377,11 +377,8 @@ function createPhotoAttachments(form, limit) {
     hint.hidden = !canReorder;
     previews.replaceChildren(...attachments.map((attachment, index) => {
       const item = document.createElement("li");
-      const image = document.createElement("img");
       const position = index + 1;
-      image.draggable = false;
-      image.alt = canReorder ? "" : `첨부 사진 ${position}`;
-      setClubImage(image, attachment.url);
+      const { frame } = createClubPhoto(attachment.url, canReorder ? "" : `첨부 사진 ${position}`);
       if (canReorder) {
         const order = document.createElement("button");
         order.type = "button";
@@ -391,7 +388,7 @@ function createPhotoAttachments(form, limit) {
         const number = document.createElement("span");
         number.textContent = position;
         number.setAttribute("aria-hidden", "true");
-        order.append(image, number);
+        order.append(frame, number);
         order.addEventListener("click", () => {
           if (selected === attachment) {
             selected = null;
@@ -408,7 +405,7 @@ function createPhotoAttachments(form, limit) {
         });
         item.append(order);
       } else {
-        item.append(image);
+        item.append(frame);
       }
 
       const remove = document.createElement("button");

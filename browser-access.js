@@ -162,12 +162,41 @@ window.addEventListener("pageshow", ({ persisted }) => {
 });
 setInterval(checkVisibleBrowserPass, 60000);
 
-function setClubImage(image, source, eager = false) {
+
+function createClubPhoto(source, alt = "", eager = false) {
+  const frame = document.createElement("span");
+  frame.className = "club-photo";
+  frame.dataset.photoState = "loading";
+  const image = document.createElement("img");
+  image.alt = alt;
+  image.loading = eager ? "eager" : "lazy";
+  image.draggable = false;
+  const status = document.createElement("span");
+  status.className = "club-photo-status";
+  status.setAttribute("role", "status");
+  status.textContent = "사진 로딩 중";
+  frame.append(image, status);
+  setClubImage(image, source, eager, (loaded) => {
+    frame.dataset.photoState = loaded ? "ready" : "error";
+    status.hidden = loaded;
+    if (!loaded) status.textContent = "사진을 불러오지 못했어요.";
+  });
+  return { frame, image };
+}
+
+function setClubImage(image, source, eager = false, onSettled) {
+  if (onSettled) {
+    image.addEventListener("load", () => onSettled(true), { once: true });
+    image.addEventListener("error", () => onSettled(false), { once: true });
+  }
   if (!browserAccess.required || !protectedPhotoPrefix || !source.startsWith(protectedPhotoPrefix)) {
     image.src = source;
     return;
   }
-  if (!browserCanView()) return;
+  if (!browserCanView()) {
+    onSettled?.(false);
+    return;
+  }
   const path = source.slice(protectedPhotoPrefix.length).replace(/^\//, "");
   const load = () => {
     if (!downloadedClubPhotos.has(path)) {
@@ -177,7 +206,8 @@ function setClubImage(image, source, eager = false) {
     }
     downloadedClubPhotos.get(path).then((url) => {
       if (browserCanView()) image.src = url;
-    }).catch(() => {});
+      else onSettled?.(false);
+    }).catch(() => onSettled?.(false));
   };
   if (eager || typeof IntersectionObserver !== "function") {
     load();
@@ -188,5 +218,5 @@ function setClubImage(image, source, eager = false) {
     observer.disconnect();
     load();
   }, { rootMargin: "150px" });
-  observer.observe(image);
+  observer.observe(image.parentElement || image);
 }

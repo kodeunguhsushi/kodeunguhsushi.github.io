@@ -189,6 +189,14 @@ function focusLinkedCommunityComment() {
   comment.scrollIntoView({ block: "center" });
 }
 
+function renderCommunityAuthor(container, account) {
+  const profile = displayProfile(account);
+  avatar(container.querySelector(".avatar"), profile, "mini");
+  const link = container.querySelector(".community-profile-link");
+  link.querySelector("strong").textContent = profile.name;
+  if (hasAccount(account)) link.href = reviewAuthorUrl(account);
+}
+
 function renderCommunityComment(comment, topicId) {
   const item = byId("community-comment-template").content.firstElementChild.cloneNode(true);
   item.id = communityCommentAnchor(comment.id);
@@ -198,9 +206,7 @@ function renderCommunityComment(comment, topicId) {
     item.querySelector(".community-text").textContent = "삭제된 댓글입니다.";
     return item;
   }
-  const profile = displayProfile(comment.author);
-  avatar(item.querySelector(".avatar"), profile, "mini");
-  item.querySelector("strong").textContent = profile.name;
+  renderCommunityAuthor(item, comment.author);
   renderDate(item.querySelector("time"), comment.date);
   const replyToId = comment.replyToId || comment.parentId;
   const replyTo = (saved.communityComments?.[topicId] || []).find((entry) => entry.id === replyToId);
@@ -216,15 +222,12 @@ function renderCommunityComment(comment, topicId) {
   const photos = item.querySelector(".community-comment-photos");
   photos.hidden = comment.photos.length === 0;
   photos.replaceChildren(...comment.photos.map((src, index) => {
-    const thumbnail = document.createElement("img");
-    setClubImage(thumbnail, src);
-    thumbnail.alt = "";
-    thumbnail.loading = "lazy";
+    const { frame } = createClubPhoto(src);
     const button = document.createElement("button");
     button.type = "button";
     button.setAttribute("aria-label", `댓글 사진 ${index + 1} 크게 보기`);
     button.addEventListener("click", () => showPhoto(comment.photos, index, "댓글 사진"));
-    button.append(thumbnail);
+    button.append(frame);
     return button;
   }));
   bindCommunityHeart(item.querySelector(".heart-control"), topicId, comment.id);
@@ -266,9 +269,7 @@ function renderCommunity(openTopicId) {
   function createTopicCard({ topic, deadline }) {
     const card = byId("community-topic-template").content.firstElementChild.cloneNode(true);
     card.id = "community-topic-" + topic.id;
-    const profile = displayProfile(topic.author);
-    avatar(card.querySelector(".avatar"), profile, "mini");
-    card.querySelector(".community-author").textContent = profile.name;
+    renderCommunityAuthor(card, topic.author);
     card.querySelector("h3").textContent = topic.title;
     card.querySelector(".community-text").textContent = topic.body;
     renderDate(card.querySelector("time"), topic.date);

@@ -641,11 +641,8 @@ function createPhotoGallery(photos, wrapPhoto, preloadCover = false) {
   const images = photos.map((src, index) => {
     const slide = document.createElement("div");
     slide.className = "photo-slide";
-    const image = document.createElement("img");
-    setClubImage(image, src, preloadCover && index === 0);
-    image.alt = wrapPhoto ? "" : `후기 사진 ${index + 1}`;
-    image.draggable = false;
-    slide.append(wrapPhoto ? wrapPhoto(image, index) : image);
+    const { frame, image } = createClubPhoto(src, wrapPhoto ? "" : `후기 사진 ${index + 1}`, preloadCover && index === 0);
+    slide.append(wrapPhoto ? wrapPhoto(frame, index) : frame);
     track.append(slide);
     return image;
   });
@@ -1200,7 +1197,7 @@ function renderReview(review, preloadCover = false) {
 
   if (review.photos.length) {
     const photoArea = card.querySelector(".photos");
-    const { gallery, goTo } = createPhotoGallery(review.photos, (image, index) => {
+    const { gallery, goTo } = createPhotoGallery(review.photos, (frame, index) => {
       const control = document.createElement(isReviewPage ? "button" : "a");
       const number = index + 1;
       if (isReviewPage) {
@@ -1212,7 +1209,7 @@ function renderReview(review, preloadCover = false) {
         control.setAttribute("aria-label", `${restaurantName} 사진 ${number}에서 후기 보기`);
         control.draggable = false;
       }
-      control.append(image);
+      control.append(frame);
       return control;
     }, preloadCover);
     photoArea.append(gallery);

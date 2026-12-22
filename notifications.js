@@ -149,17 +149,8 @@ function renderNotificationActivity(state) {
     preview.hidden = !entry.preview;
     if (entry.thumbnail) {
       const thumbnail = item.querySelector(".notification-thumbnail");
-      const placeholder = thumbnail.firstElementChild;
-      const image = document.createElement("img");
-      image.alt = "";
-      image.loading = "lazy";
-      image.addEventListener("error", () => {
-        image.remove();
-        placeholder.removeAttribute("hidden");
-      }, { once: true });
-      setClubImage(image, entry.thumbnail);
-      placeholder.setAttribute("hidden", "");
-      thumbnail.append(image);
+      const { frame } = createClubPhoto(entry.thumbnail);
+      thumbnail.replaceChildren(frame);
     }
     renderNotificationTime(item.querySelector("time"), entry.date, now);
     return item;

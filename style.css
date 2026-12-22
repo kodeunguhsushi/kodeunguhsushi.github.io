@@ -185,7 +185,7 @@ h2 { font-size: 1.35rem; line-height: 1.24; letter-spacing: -.045em; }
 .review-page .review .restaurant { font-size: 1.45rem; }
 .byline { gap: 8px; }
 .review-author-link { display: inline-flex; min-width: 0; align-items: center; gap: 8px; }
-.review-author-link, .comment-profile-link, .comment-mention { color: inherit; text-decoration: none; text-underline-offset: .18em; }
+.review-author-link, .comment-profile-link, .comment-mention, .community-profile-link { color: inherit; text-decoration: none; text-underline-offset: .18em; }
 .review-author-link:hover .author, .comment-profile-link:hover .comment-author, .comment-mention:hover { text-decoration: underline; }
 .author { overflow-wrap: anywhere; }
 .author-temperature { display: inline-block; flex: none; padding: 1px 6px; border-radius: 5px; font-size: .72rem; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -213,6 +213,13 @@ h2 { font-size: 1.35rem; line-height: 1.24; letter-spacing: -.045em; }
 .photo-slide { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; }
 .photo-slide > :is(button, a) { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: transparent; }
 .photo-slide img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.club-photo { position: relative; display: grid; place-items: center; width: 100%; height: 100%; min-width: 0; min-height: 0; }
+.club-photo:not([data-photo-state="ready"]) > img { visibility: hidden; }
+.club-photo-status { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 5px; padding: 3px; color: var(--muted); font-size: .8rem; font-weight: 700; line-height: 1.2; text-align: center; pointer-events: none; }
+.club-photo-status::before { content: ""; width: 54px; height: 54px; background: url("./mackerel-sushi.png") center / contain no-repeat; }
+:is(.community-comment-photos, .notification-thumbnail, .review-photo-previews) .club-photo-status { gap: 2px; font-size: .6rem; word-break: keep-all; }
+:is(.community-comment-photos, .notification-thumbnail, .review-photo-previews) .club-photo-status::before { width: 24px; height: 24px; }
+#photo-dialog .club-photo-status { color: #fff; }
 .photo-count { position: absolute; inset: auto 10px 10px auto; padding: 3px 10px; border-radius: 999px; background: #192638d9; color: white; font-size: .8rem; font-weight: 800; font-variant-numeric: tabular-nums; pointer-events: none; }
 .discussion { margin-top: 14px; border-top: 1px solid var(--rule); padding-top: 10px; }
 .review-actions { display: flex; align-items: center; gap: 2px; width: fit-content; max-width: 100%; margin: 4px 0 5px; color: var(--muted); }
@@ -478,6 +485,7 @@ html:has(> .has-bottom-nav) {
 .community-archive { margin-top: 26px; }
 #community-archive-title { margin-bottom: 10px; font-size: 1.18rem; }
 .community-meta { flex-wrap: wrap; }
+.community-profile-link[href]:hover { color: var(--accent-ink); }
 .community-card h3 { margin: 9px 0 6px; font-size: 1.2rem; line-height: 1.35; overflow-wrap: anywhere; }
 .community-period { font-size: .8rem; }
 .community-period[data-active] { color: var(--accent-ink); font-weight: 750; }
