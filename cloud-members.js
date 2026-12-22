@@ -1,6 +1,8 @@
+const cloudProjectUrl = "https://yrzitphzilmiwqczcqcy.supabase.co";
+const cloudPublishableKey = "sb_publishable__nHoBrups60HBiXbinN44A__-oAFcTY";
 const cloudClient = globalThis.supabase?.createClient(
-  "https://yrzitphzilmiwqczcqcy.supabase.co",
-  "sb_publishable__nHoBrups60HBiXbinN44A__-oAFcTY",
+  cloudProjectUrl,
+  cloudPublishableKey,
   { auth: { persistSession: true, autoRefreshToken: true } },
 );
 
@@ -8,6 +10,18 @@ async function cloudRequest(operation) {
   const { data, error } = await operation;
   if (error) throw error;
   return data;
+}
+
+async function downloadClubPhoto(path) {
+  const { session } = await cloudRequest(cloudClient.auth.getSession());
+  if (!session?.access_token) throw new Error("Photo session unavailable");
+  const objectPath = path.split("/").map(encodeURIComponent).join("/");
+  const response = await fetch(`${cloudProjectUrl}/storage/v1/object/authenticated/sushi-photos/${objectPath}`, {
+    headers: { apikey: cloudPublishableKey, Authorization: `Bearer ${session.access_token}` },
+    cache: "no-store",
+  });
+  if (!response.ok) throw new Error("Private photo request failed");
+  return response.blob();
 }
 
 async function cloudDevice() {

@@ -155,8 +155,7 @@ function setClubImage(image, source) {
   const path = source.slice(protectedPhotoPrefix.length).replace(/^\//, "");
   const load = () => {
     if (!downloadedClubPhotos.has(path)) {
-      const download = cloudRequest(cloudClient.storage.from("sushi-photos").download(path, {}, { cache: "no-store" }))
-        .then((blob) => URL.createObjectURL(blob));
+      const download = downloadClubPhoto(path).then((blob) => URL.createObjectURL(blob));
       downloadedClubPhotos.set(path, download);
       download.catch(() => downloadedClubPhotos.delete(path));
     }
