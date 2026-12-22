@@ -293,6 +293,14 @@ dialog::backdrop { background: #14213577; }
 .dialog-head { margin-bottom: 10px; }
 dialog label { margin-top: 10px; }
 dialog input, dialog textarea { margin-top: 4px; }
+#review-form .photo-attachments { --photo-tile-size: 54px; align-items: center; flex-wrap: nowrap; gap: 6px; }
+#review-form .photo-upload { gap: 0; }
+#review-form .photo-camera { transform: scale(.72); }
+#review-form .photo-upload-count { font-size: .75rem; }
+#review-form .review-photo-previews { min-width: 0; flex-wrap: nowrap; gap: 6px; overflow-x: auto; padding: 4px; }
+#review-form .review-photo-previews li { flex: 0 0 var(--photo-tile-size); }
+#review-form .review-photo-previews button { width: 26px; height: 26px; font-size: 1rem; }
+#review-form .review-photo-previews button::before { position: absolute; inset: -4px; content: ""; }
 #review-category { width: 100%; min-height: 44px; margin-top: 4px; padding: 7px 10px; border: 1px solid var(--field); border-radius: 8px; background: var(--panel); color: var(--ink); font: inherit; }
 .review-rating-field { min-width: 0; margin: 12px 0 0; padding: 0; border: 0; }
 .review-rating-field legend { padding: 0; font-size: .9rem; font-weight: 750; }
