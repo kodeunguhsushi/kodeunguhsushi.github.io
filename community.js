@@ -10,6 +10,109 @@ let editingCommunityTopic = null;
 let editingCommunityComment = null;
 let communityCommentPhotos;
 
+let communityHearts = new Map();
+let communityHeartRequest = null;
+let communityHeartVersion = 0;
+const pendingCommunityHearts = new Set();
+
+function communityCommentHearts(commentId) {
+  return communityHearts.get(commentId) || [];
+}
+
+function refreshCommunityHearts() {
+  if (communityHeartRequest || !browserCanView() || !isCommunityPage) return;
+  const version = communityHeartVersion;
+  communityHeartRequest = cloudRows("sushi_topic_comment_hearts", "comment_key,owner_id", "key").then((rows) => {
+    if (version !== communityHeartVersion || !browserCanView()) return;
+    const next = new Map();
+    for (const { comment_key, owner_id } of rows) {
+      const id = scopedId(comment_key);
+      if (!next.has(id)) next.set(id, []);
+      next.get(id).push(owner_id);
+    }
+    if (JSON.stringify([...next]) === JSON.stringify([...communityHearts])) return;
+    communityHearts = next;
+    if (isCommunityPage) renderCommunity();
+  }).catch(() => {}).finally(() => { communityHeartRequest = null; });
+}
+
+function bindCommunityHeart(control, topicId, commentId) {
+  const heart = control.querySelector(".comment-like");
+  const count = control.querySelector(".like-count");
+  const likes = communityCommentHearts(commentId);
+  heart.setAttribute("aria-pressed", String(likes.includes(activeAccount)));
+  heart.disabled = pendingCommunityHearts.has(commentId);
+  count.textContent = likes.length.toLocaleString("ko-KR");
+  count.setAttribute("aria-label", `댓글 좋아요를 누른 사람 ${count.textContent}명 보기`);
+  count.addEventListener("click", () => openLikedProfiles({ source: "community", commentId }));
+  heart.addEventListener("click", async () => {
+    const account = activeAccount;
+    if (!account) {
+      openAccountDialog({ communityHeartId: commentId });
+      return;
+    }
+    if (pendingCommunityHearts.has(commentId)) return;
+    pendingCommunityHearts.add(commentId);
+    heart.disabled = true;
+    showCommunityActionError();
+    const removing = communityCommentHearts(commentId).includes(account);
+    try {
+      const key = "topic_comment:" + commentId;
+      const table = cloudClient.from("sushi_topic_comment_hearts");
+      await cloudRequest(removing
+        ? table.delete().eq("comment_key", key).eq("owner_id", account)
+        : table.upsert({ comment_key: key }, { onConflict: "comment_key,owner_id", ignoreDuplicates: true, defaultToNull: false }));
+      communityHeartVersion++;
+      const current = communityCommentHearts(commentId).filter((id) => id !== account);
+      if (!removing) current.push(account);
+      communityHearts.set(commentId, current);
+    } catch {
+      showCommunityActionError("하트를 저장하지 못했어요. 다시 시도해 주세요.");
+      return;
+    } finally {
+      pendingCommunityHearts.delete(commentId);
+      heart.disabled = false;
+    }
+    renderCommunity(topicId);
+    byId(communityCommentAnchor(commentId))?.querySelector(".comment-like").focus({ preventScroll: true });
+  });
+}
+
+function communityTopicScore(topic, state) {
+  return (state.communityComments?.[topic.id] || []).reduce((score, comment) =>
+    score + (comment.deleted ? 0 : 1 + communityCommentHearts(comment.id).length), 0);
+}
+
+function orderCommunityComments(comments) {
+  const byId = new Map(comments.map((comment) => [comment.id, comment]));
+  const replies = new Map();
+  const replyCounts = new Map();
+  const roots = [];
+  for (const comment of comments) {
+    const parent = byId.get(comment.parentId);
+    if (parent && !parent.parentId && parent !== comment) {
+      if (comment.deleted) continue;
+      if (!replies.has(parent.id)) replies.set(parent.id, []);
+      replies.get(parent.id).push(comment);
+      if (comment.replyToId && comment.replyToId !== parent.id) {
+        replyCounts.set(comment.replyToId, (replyCounts.get(comment.replyToId) || 0) + 1);
+      }
+    } else if (!comment.deleted || !comment.parentId) {
+      roots.push(comment);
+    }
+  }
+  const rank = (comments, count) => comments.sort((a, b) =>
+    (communityCommentHearts(b.id).length + count(b)) - (communityCommentHearts(a.id).length + count(a))
+    || (b.date || "").localeCompare(a.date || ""));
+  const visible = roots.filter((comment) => !comment.deleted || replies.has(comment.id));
+  const ordered = rank(visible, (comment) => replies.get(comment.id)?.length || 0);
+  return ordered.map((comment) => ({
+    comment,
+    replies: rank(replies.get(comment.id) || [], (reply) => replyCounts.get(reply.id) || 0),
+  }));
+}
+
+
 function communityTopics(state) {
   return state.communityTopics || [];
 }
@@ -51,13 +154,13 @@ function confirmCommunityCommentDeletion(topicId, commentId) {
       await saveChanges((state) => {
         const comments = state.communityComments?.[topicId] || [];
         const comment = comments.find(({ id }) => id === commentId);
-        if (!activeAccount || !comment || comment.author !== activeAccount) throw new Error("Comment unavailable");
-        const remaining = comments.filter(({ id }) => id !== commentId);
+        if (!activeAccount || !comment || comment.deleted || comment.author !== activeAccount) throw new Error("Comment unavailable");
+        const remaining = comments.map((entry) => entry === comment ? {
+          id: comment.id, author: comment.author, date: comment.date, parentId: comment.parentId, deleted: true,
+        } : entry);
         return {
           ...state,
-          communityComments: remaining.length
-            ? { ...state.communityComments, [topicId]: remaining }
-            : withoutEntry(state.communityComments, topicId),
+          communityComments: { ...state.communityComments, [topicId]: remaining },
         };
       });
     } catch {
@@ -88,11 +191,25 @@ function focusLinkedCommunityComment() {
 
 function renderCommunityComment(comment, topicId) {
   const item = byId("community-comment-template").content.firstElementChild.cloneNode(true);
-  const profile = displayProfile(comment.author);
   item.id = communityCommentAnchor(comment.id);
+  if (comment.deleted) {
+    item.querySelector(".byline").hidden = true;
+    item.querySelector(".community-comment-tools").hidden = true;
+    item.querySelector(".community-text").textContent = "삭제된 댓글입니다.";
+    return item;
+  }
+  const profile = displayProfile(comment.author);
   avatar(item.querySelector(".avatar"), profile, "mini");
   item.querySelector("strong").textContent = profile.name;
   renderDate(item.querySelector("time"), comment.date);
+  const replyToId = comment.replyToId || comment.parentId;
+  const replyTo = (saved.communityComments?.[topicId] || []).find((entry) => entry.id === replyToId);
+  if (replyTo && !replyTo.deleted) {
+    const mention = item.querySelector(".comment-mention");
+    mention.hidden = false;
+    mention.href = reviewAuthorUrl(replyTo.author);
+    mention.textContent = "@" + displayProfile(replyTo.author).name;
+  }
   const body = item.querySelector(".community-text");
   body.textContent = comment.body;
   body.hidden = !comment.body;
@@ -110,8 +227,11 @@ function renderCommunityComment(comment, topicId) {
     button.append(thumbnail);
     return button;
   }));
+  bindCommunityHeart(item.querySelector(".heart-control"), topicId, comment.id);
+  item.querySelector(".community-comment-reply").addEventListener("click", () => openCommunityComment(topicId, null, comment.id));
   if (comment.author === activeAccount) {
-    item.querySelector(".community-comment-actions").hidden = false;
+    item.querySelector(".community-comment-edit").hidden = false;
+    item.querySelector(".community-comment-delete").hidden = false;
     item.querySelector(".community-comment-edit").addEventListener("click", () => openCommunityComment(topicId, comment));
     item.querySelector(".community-comment-delete").addEventListener("click", () => confirmCommunityCommentDeletion(topicId, comment.id));
   }
@@ -137,6 +257,9 @@ function renderCommunity(openTopicId) {
     } else {
       pastTopics.push(entry);
     }
+  }
+  for (const section of [activeTopics, pastTopics]) {
+    section.sort((a, b) => communityTopicScore(b.topic, saved) - communityTopicScore(a.topic, saved));
   }
   const firstActiveId = activeTopics[0]?.topic.id;
 
@@ -165,9 +288,18 @@ function renderCommunity(openTopicId) {
     const discussion = card.querySelector("details");
     discussion.open = openTopicId === topic.id || expanded.has(card.id)
       || (topic.id === firstActiveId && card.id !== previousLatestId);
-    discussion.querySelector("summary").textContent = `댓글 ${comments.length.toLocaleString("ko-KR")}개`;
-    discussion.querySelector(".community-empty").hidden = comments.length > 0;
-    discussion.querySelector(".community-comments").replaceChildren(...comments.map((comment) => renderCommunityComment(comment, topic.id)));
+    const count = comments.filter((comment) => !comment.deleted).length;
+    const hearts = communityTopicScore(topic, saved) - count;
+    const summary = `댓글 ${count.toLocaleString("ko-KR")}개`;
+    discussion.querySelector("summary").textContent = hearts ? `${summary} · 하트 ${hearts.toLocaleString("ko-KR")}개` : summary;
+    discussion.querySelector(".community-empty").hidden = count > 0;
+    discussion.querySelector(".community-comments").replaceChildren(...orderCommunityComments(comments).map(({ comment, replies }) => {
+      const item = renderCommunityComment(comment, topic.id);
+      const list = item.querySelector(".community-replies");
+      list.hidden = replies.length === 0;
+      list.append(...replies.map((reply) => renderCommunityComment(reply, topic.id)));
+      return item;
+    }));
     card.querySelector(".community-reply").addEventListener("click", () => openCommunityComment(topic.id));
     if (canEditCommunityTopic(topic)) {
       const edit = card.querySelector(".community-edit");
@@ -213,12 +345,14 @@ function openCommunityTopicForm(topic = null) {
   name.focus();
 }
 
-function openCommunityComment(topicId, comment = null) {
+function openCommunityComment(topicId, comment = null, replyToId = null) {
   const topic = communityTopics(saved).find(({ id }) => id === topicId);
-  if (!topic || (comment && comment.author !== activeAccount)) return;
-  if (!comment) byId("community-topic-" + topicId).querySelector(".community-reply").focus();
+  if (!topic || (comment && (comment.deleted || comment.author !== activeAccount))) return;
+  const replyTo = (saved.communityComments?.[topicId] || []).find((entry) => entry.id === replyToId && !entry.deleted);
+  if (replyToId && !replyTo) return;
+  if (!comment && !replyTo) byId("community-topic-" + topicId)?.querySelector(".community-reply").focus();
   if (!activeAccount) {
-    openAccountDialog({ communityTopicId: topicId });
+    openAccountDialog({ communityTopicId: topicId, communityReplyToId: replyToId });
     return;
   }
   const form = byId("community-comment-form");
@@ -228,10 +362,14 @@ function openCommunityComment(topicId, comment = null) {
   editingCommunityComment = comment;
   form.reset();
   form.dataset.topicId = topicId;
+  form.dataset.replyToId = replyToId || "";
   body.value = comment?.body || "";
-  heading.textContent = comment ? "댓글 수정" : "참여하기";
+  heading.textContent = comment ? "댓글 수정" : replyTo ? "답글 달기" : "참여하기";
+  const context = byId("community-comment-reply-context");
+  context.hidden = !replyTo;
+  context.textContent = replyTo ? displayProfile(replyTo.author).name + "님에게 답글" : "";
   dialog.querySelector("[data-close]").setAttribute("aria-label", heading.textContent + " 창 닫기");
-  form.querySelector("[type=submit]").textContent = comment ? "수정 저장" : "댓글 올리기";
+  form.querySelector("[type=submit]").textContent = comment ? "수정 저장" : replyTo ? "답글 올리기" : "댓글 올리기";
   form.querySelector(".community-error").textContent = "";
   byId("community-comment-topic").textContent = topic.title;
   communityCommentPhotos.reset(comment?.photos);
@@ -247,7 +385,9 @@ function setupCommunity() {
   byId("new-community-topic").addEventListener("click", () => openCommunityTopicForm());
   window.addEventListener("hashchange", focusLinkedCommunityComment);
   document.addEventListener("visibilitychange", () => {
-    if (isCommunityPage && !document.hidden && Date.now() >= nextCommunityDeadline) renderCommunity();
+    if (!isCommunityPage || document.hidden) return;
+    if (Date.now() >= nextCommunityDeadline) renderCommunity();
+    refreshCommunityHearts();
   });
   topicForm.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -331,6 +471,7 @@ function setupCommunity() {
     if (!activeAccount || submit.disabled) return;
     const author = activeAccount;
     const topicId = form.dataset.topicId;
+    const replyToId = form.dataset.replyToId;
     const body = bodyField.value.trim();
     const previous = editingCommunityComment;
     if (!body && !communityCommentPhotos.count) {
@@ -353,10 +494,19 @@ function setupCommunity() {
         const comments = state.communityComments?.[topicId] || [];
         if (previous) {
           const current = comments.find(({ id }) => id === previous.id);
-          if (!current || current.author !== author || JSON.stringify(current) !== JSON.stringify(previous)) {
+          if (!current || current.deleted || current.author !== author || JSON.stringify(current) !== JSON.stringify(previous)) {
             staleComment = true;
             throw new Error("Comment changed");
           }
+        }
+        if (!previous && replyToId) {
+          const replyTo = comments.find((entry) => entry.id === replyToId && !entry.deleted);
+          if (!replyTo) {
+            staleComment = true;
+            throw new Error("Reply target changed");
+          }
+          comment.parentId = replyTo.parentId || replyTo.id;
+          comment.replyToId = replyTo.id;
         }
         const nextComments = previous ? comments.map((entry) => entry.id === previous.id ? comment : entry) : [...comments, comment];
         const updated = {
@@ -381,12 +531,12 @@ function setupCommunity() {
       close.disabled = submit.disabled = false;
       bodyField.readOnly = false;
       communityCommentPhotos.setBusy(false);
-      submit.textContent = previous ? "수정 저장" : "댓글 올리기";
+      submit.textContent = previous ? "수정 저장" : replyToId ? "답글 올리기" : "댓글 올리기";
     }
     dialog.close();
     renderCommunity(topicId);
     const item = byId(communityCommentAnchor(comment.id));
     (previous ? item.querySelector(".community-comment-edit") : item).focus();
-    announce.textContent = previous ? "댓글을 수정했어요." : "댓글을 올렸어요.";
+    announce.textContent = previous ? "댓글을 수정했어요." : replyToId ? "답글을 올렸어요." : "댓글을 올렸어요.";
   });
 }

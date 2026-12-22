@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="preconnect" href="https://hcbsmnjkhaphiznxssst.supabase.co" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..900&amp;display=swap" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="./style.css?v=feed-no-notice">
+  <link rel="stylesheet" href="./style.css?v=community-threads">
   <script src="./kakao-maps.js" data-kakao-maps-key="9cca2c91d44d347af6a253d596c06b08" defer></script>
   <script src="./google-maps.js?v=map-startup" data-google-maps-key="AIzaSyAsbT01iz8ZkPuL5cWgd87Yfi_LML6bKAY" data-google-map-id="b03e394f5cefa157fd13182b" defer></script>
   <script src="./profile-data.js?v=photo-touch-drag" defer></script>
@@ -31,9 +31,9 @@
   <script src="./cloud-members.js?v=seoul-20261222" defer></script>
   <script src="./browser-access.js?v=feed-startup" defer></script>
   <script src="./browser-guide.js?v=show-once" defer></script>
-  <script src="./community.js?v=photo-order" defer></script>
+  <script src="./community.js?v=community-threads" defer></script>
   <script src="./notifications.js?v=browser-access" defer></script>
-  <script src="./app.js?v=feed-no-notice" defer></script>
+  <script src="./app.js?v=community-threads" defer></script>
   <script src="./banner-map.js?v=map-startup" defer></script>
 </head>
 <body class="has-bottom-nav">
@@ -167,6 +167,7 @@
             <span>받은 하트 <small>후기·댓글 합계</small></span>
             <strong class="profile-heart-count">0개</strong>
           </p>
+          <p class="profile-stat profile-average-rating"><span>남긴 별점 평균</span><span class="profile-average-value"><span class="rating-stars" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></span><strong class="profile-average-score"></strong></span></p>
         </div>
       </section>
       <section class="reviews" id="reviews" aria-labelledby="reviews-title">
@@ -334,6 +335,9 @@
           </div>
         </div>
       </div>
+      <div class="profile-stats">
+          <p class="profile-stat profile-average-rating"><span>남긴 별점 평균</span><span class="profile-average-value"><span class="rating-stars" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></span><strong class="profile-average-score"></strong></span></p>
+      </div>
       <div class="profile-activity-links">
         <a class="secondary" id="profile-my-reviews" href="./?view=mine#reviews-title">내가 쓴 후기 보기</a>
         <a class="secondary" href="./?tab=my-comments">내가 쓴 댓글 보기</a>
@@ -456,6 +460,7 @@
     </div>
     <form id="community-comment-form">
       <p class="muted" id="community-comment-topic"></p>
+      <p class="community-reply-context reply-context" id="community-comment-reply-context" hidden></p>
       <label for="community-comment-body">댓글</label>
       <textarea id="community-comment-body" placeholder="추천하는 가게와 메뉴를 알려 주세요." rows="3" maxlength="1200"></textarea>
       <div class="photo-attachments">
@@ -538,14 +543,23 @@
       <div class="byline">
         <span class="avatar" aria-hidden="true"></span>
         <strong></strong>
+        <a class="comment-mention" hidden></a>
         <time class="muted date"></time>
       </div>
       <p class="community-text"></p>
       <div class="community-comment-photos" hidden></div>
-      <div class="comment-controls community-comment-actions" hidden>
-        <button type="button" class="comment-reply community-comment-edit">수정하기</button>
-        <button type="button" class="comment-delete community-comment-delete">삭제하기</button>
+      <div class="community-comment-tools">
+        <span class="heart-control comment-hearts" role="group" aria-label="댓글 좋아요">
+          <button class="comment-like" type="button" aria-label="댓글에 하트" aria-pressed="false"><span class="heart-icon" aria-hidden="true"></span></button>
+          <button class="like-count" type="button" aria-haspopup="dialog" aria-controls="likes-dialog">0</button>
+        </span>
+        <div class="comment-controls community-comment-actions">
+          <button type="button" class="comment-reply community-comment-reply">답글 달기</button>
+          <button type="button" class="comment-reply community-comment-edit" hidden>수정하기</button>
+          <button type="button" class="comment-delete community-comment-delete" hidden>삭제하기</button>
+        </div>
       </div>
+      <ul class="community-replies comment-replies" aria-label="답글" hidden></ul>
     </li>
   </template>
   <template id="my-comment-template">

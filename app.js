@@ -588,6 +588,11 @@ function renderProfileStats(container, state, account) {
   const total = countReviewActivity(state).get(account)?.receivedHearts || 0;
   container.querySelector(".profile-heart-count").textContent = `${total.toLocaleString("ko-KR")}개`;
   renderTemperature(container.querySelector(".profile-temperature"), state, account, total);
+  const ratings = state.posts.filter((review) => review.author === account && isReviewRating(review.rating));
+  const average = ratings.length ? (ratings.reduce((sum, review) => sum + review.rating, 0) / ratings.length).toFixed(1) : null;
+  const rating = container.querySelector(".profile-average-rating");
+  rating.querySelector(".rating-stars").style.setProperty("--rating", average ?? 0);
+  rating.querySelector(".profile-average-score").textContent = average === null ? "평점 없음" : average + " / 5";
 }
 
 function renderAuthorTemperatures(container, state) {
@@ -854,7 +859,9 @@ function filterLikedProfiles() {
 
 function renderLikedProfiles(state) {
   if (!likesTarget) return;
-  const ids = reviewLikes(state, likesTarget.reviewId, likesTarget.commentId).slice().reverse();
+  const likes = likesTarget.source === "community" ? communityCommentHearts(likesTarget.commentId)
+    : reviewLikes(state, likesTarget.reviewId, likesTarget.commentId);
+  const ids = likes.slice().reverse();
   likesList.replaceChildren(...ids.map((id) => {
     const profile = displayProfile(id, state);
     const row = document.createElement("li");
@@ -872,6 +879,13 @@ function renderLikedProfiles(state) {
     return row;
   }));
   filterLikedProfiles();
+}
+
+function openLikedProfiles(target) {
+  likesTarget = target;
+  likesSearch.value = "";
+  renderLikedProfiles(saved);
+  likesDialog.showModal();
 }
 
 likesSearch.addEventListener("input", filterLikedProfiles);
@@ -895,12 +909,8 @@ function bindReviewHeart(control, reviewId, error, commentId = null) {
   const button = control.querySelector("[aria-pressed]");
   button.id = commentId ? `comment-heart-${reviewId}-${commentId}` : `review-heart-${reviewId}`;
   control.querySelector(".like-count").addEventListener("click", () => {
-    const state = saved;
-    likesTarget = { reviewId, commentId };
-    likesSearch.value = "";
-    renderReviewHeart(control, state);
-    renderLikedProfiles(state);
-    likesDialog.showModal();
+    renderReviewHeart(control, saved);
+    openLikedProfiles({ reviewId, commentId });
   });
 
   button.addEventListener("click", async () => {
@@ -1432,6 +1442,7 @@ function render() {
   }
   if (isCommunityPage) {
     renderCommunity();
+    refreshCommunityHearts();
     return;
   }
   const showAll = !signedIn || reviewView === "all";
@@ -1692,7 +1703,11 @@ function finishSignIn(account) {
     return;
   }
   if (account && request?.communityTopicId) {
-    openCommunityComment(request.communityTopicId);
+    openCommunityComment(request.communityTopicId, null, request.communityReplyToId);
+    return;
+  }
+  if (account && request?.communityHeartId) {
+    byId(communityCommentAnchor(request.communityHeartId))?.querySelector(".comment-like")?.focus();
     return;
   }
   if (account && request?.createCommunityTopic) {
