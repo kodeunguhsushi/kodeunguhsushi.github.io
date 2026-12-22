@@ -1396,7 +1396,41 @@ function renderMemberManagement() {
   }));
 }
 
+
+const birthdayNotice = byId("birthday-notice");
+let birthdayNoticeRequest = null;
+let birthdayNoticeTimer;
+
+function refreshBirthdayNotice() {
+  if (!isMainTabPage || isCommunityPage || !activeAccount || !browserCanView()) {
+    birthdayNotice.hidden = true;
+    birthdayNoticeRequest = null;
+    clearTimeout(birthdayNoticeTimer);
+    return;
+  }
+
+  const dayMs = 24 * 60 * 60 * 1000;
+  const seoulTime = Date.now() + 9 * 60 * 60 * 1000;
+  const day = Math.floor(seoulTime / dayMs);
+  if (birthdayNoticeRequest?.member === activeAccount && birthdayNoticeRequest.day === day) return;
+
+  const request = { member: activeAccount, day };
+  birthdayNoticeRequest = request;
+  birthdayNotice.hidden = true;
+  clearTimeout(birthdayNoticeTimer);
+  birthdayNoticeTimer = setTimeout(refreshBirthdayNotice, dayMs - seoulTime % dayMs);
+
+  cloudRequest(cloudClient.rpc("sushi_birthday_notice")).then((hasBirthday) => {
+    if (birthdayNoticeRequest !== request) return;
+    birthdayNotice.hidden = hasBirthday !== true || isCommunityPage
+      || activeAccount !== request.member || !browserCanView();
+  }).catch(() => {
+    if (birthdayNoticeRequest === request) birthdayNoticeRequest = null;
+  });
+}
+
 function render() {
+  refreshBirthdayNotice();
   const signedIn = Boolean(activeAccount);
   byId("manage-link").hidden = !canManageMembers();
   accountTrigger.hidden = !accountAccessAvailable || signedIn;
@@ -1795,8 +1829,8 @@ byId("profile-my-reviews").addEventListener("click", (event) => {
   accountDialog.close();
   setReviewView("mine");
   const heading = byId("reviews-title");
-  heading.focus();
-  heading.scrollIntoView({ block: "start" });
+  heading.focus({ preventScroll: true });
+  byId("reviews").scrollIntoView({ block: "start" });
 });
 reviewForm.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -1955,7 +1989,7 @@ function openMainTab(url, scrollToSection) {
     if (!isCommunityPage && url.hash === "#reviews-title") {
       const heading = byId("reviews-title");
       heading.focus({ preventScroll: true });
-      heading.scrollIntoView({ block: "start" });
+      byId("reviews").scrollIntoView({ block: "start" });
     } else {
       window.scrollTo(0, 0);
     }
@@ -2038,8 +2072,16 @@ async function refreshWhenVisible() {
     contentRefreshPending = false;
   }
 }
-document.addEventListener("visibilitychange", refreshWhenVisible);
-window.addEventListener("pageshow", ({ persisted }) => { if (persisted) refreshWhenVisible(); });
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) refreshBirthdayNotice();
+  refreshWhenVisible();
+});
+window.addEventListener("pageshow", ({ persisted }) => {
+  if (persisted) {
+    refreshBirthdayNotice();
+    refreshWhenVisible();
+  }
+});
 
 const loginEntry = pageUrl.searchParams.get("login");
 if (loginEntry === "1" || (isManagementPage && loginEntry === "admin")) {
