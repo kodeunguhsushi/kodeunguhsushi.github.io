@@ -8,6 +8,7 @@ const isAccessManagement = new URL(location.href).searchParams.get("manage") ===
 let browserAccess = { required: false, expires_at: null };
 let browserExpiryTimer;
 let browserAccessCheck;
+let browserPassRestored = false;
 const downloadedClubPhotos = new Map();
 const protectedPhotoPrefix = cloudClient?.storage.from("sushi-photos").getPublicUrl("").data.publicUrl.replace(/\/?$/, "/");
 
@@ -54,7 +55,10 @@ function checkBrowserAccess() {
     if (status.required && !status.expires_at && Date.parse(receipt?.expires_at) > Date.now()) {
       await ensureAccessSession();
       const restored = await cloudRequest(cloudClient.rpc("sushi_restore_browser_pass", { p_token: receipt.token }));
-      if (restored) status = await cloudRequest(cloudClient.rpc("sushi_browser_access"));
+      if (restored) {
+        browserPassRestored = true;
+        status = await cloudRequest(cloudClient.rpc("sushi_browser_access"));
+      }
     }
     applyBrowserAccess(status);
     return browserCanView();
@@ -146,7 +150,7 @@ window.addEventListener("pageshow", ({ persisted }) => {
 });
 setInterval(checkVisibleBrowserPass, 60000);
 
-function setClubImage(image, source) {
+function setClubImage(image, source, eager = false) {
   if (!browserAccess.required || !protectedPhotoPrefix || !source.startsWith(protectedPhotoPrefix)) {
     image.src = source;
     return;
@@ -163,7 +167,7 @@ function setClubImage(image, source) {
       if (browserCanView()) image.src = url;
     }).catch(() => {});
   };
-  if (typeof IntersectionObserver !== "function") {
+  if (eager || typeof IntersectionObserver !== "function") {
     load();
     return;
   }

@@ -80,21 +80,26 @@ async function cloudRows(table, fields, order) {
   }
 }
 
-async function refreshSharedState(showContent) {
+async function loadSharedContent(sessionRequest) {
+  const [items, profiles, account] = await Promise.all([
+    cloudRows("sushi_content", "key,kind,parent_key,owner_id,payload,created_at", "key"),
+    cloudRows("sushi_members", "user_id,display_name,photo,approved,created_at", "user_id"),
+    sessionRequest.then((session) => session ? cloudRequest(cloudClient.rpc("sushi_current_member")) : null),
+  ]);
+  const rows = new Map(items.map((row) => [row.key, row]));
+  const members = Object.fromEntries(profiles.map((row) => [row.user_id, {
+    name: row.display_name, photo: row.photo, approval: row.approved ? "approved" : "pending", requestedAt: row.created_at,
+  }]));
+  return { account, rows, state: assembleSharedState(members, rows, account) };
+}
+
+async function refreshSharedState(showContent, firstContentRequest) {
   return queueSharedWork(async () => {
-    const itemsRequest = cloudRows("sushi_content", "key,kind,parent_key,owner_id,payload,created_at", "key");
     const sessionRequest = cloudRequest(cloudClient.auth.getSession()).then(({ session }) => session);
-    const contentRequest = Promise.all([
-      itemsRequest,
-      cloudRows("sushi_members", "user_id,display_name,photo,approved,created_at", "user_id"),
-      sessionRequest.then((session) => session ? cloudRequest(cloudClient.rpc("sushi_current_member")) : null),
-    ]).then(([items, profiles, account]) => {
-      const rows = new Map(items.map((row) => [row.key, row]));
-      const members = Object.fromEntries(profiles.map((row) => [row.user_id, {
-        name: row.display_name, photo: row.photo, approval: row.approved ? "approved" : "pending", requestedAt: row.created_at,
-      }]));
-      return { account, rows, state: assembleSharedState(members, rows, account) };
-    });
+    const contentRequest = firstContentRequest
+      ? Promise.all([firstContentRequest, sessionRequest]).then(([prepared, session]) =>
+        prepared && prepared.accessToken === session?.access_token ? prepared.content : loadSharedContent(sessionRequest))
+      : loadSharedContent(sessionRequest);
 
     async function loadDetails() {
       const session = await sessionRequest;

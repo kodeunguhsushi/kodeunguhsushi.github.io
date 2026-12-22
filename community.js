@@ -282,7 +282,7 @@ function setupCommunity() {
   byId("new-community-topic").addEventListener("click", () => openCommunityTopicForm());
   window.addEventListener("hashchange", focusLinkedCommunityComment);
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && Date.now() >= nextCommunityDeadline) renderCommunity();
+    if (isCommunityPage && !document.hidden && Date.now() >= nextCommunityDeadline) renderCommunity();
   });
   topicForm.addEventListener("submit", async (event) => {
     event.preventDefault();

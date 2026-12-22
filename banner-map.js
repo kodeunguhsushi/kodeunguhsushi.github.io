@@ -638,6 +638,16 @@ function startKakaoMap(maps) {
 }
 
 async function startOpenFreeMap() {
+  const stylesheet = document.createElement("link");
+  stylesheet.rel = "stylesheet";
+  stylesheet.href = "./maplibre-gl.css";
+  const script = document.createElement("script");
+  script.src = "./maplibre-gl.js";
+  await Promise.all([stylesheet, script].map((resource) => new Promise((resolve, reject) => {
+    resource.addEventListener("load", resolve, { once: true });
+    resource.addEventListener("error", reject, { once: true });
+    document.head.append(resource);
+  })));
   if (!window.maplibregl) throw new Error("대체 지도를 불러오지 못했습니다.");
   let bannerMap;
   try {
@@ -711,9 +721,13 @@ async function startBannerMap() {
   }
 }
 
-if (!bannerMapContainer.closest(".hero").hidden) {
+function initializeFeedMap() {
+  document.removeEventListener("feed-view-opened", initializeFeedMap);
   profileDataReady.then(() => {
     addMapRestaurantSearch();
     startBannerMap();
   });
 }
+
+if (!bannerMapContainer.closest(".hero").hidden) initializeFeedMap();
+else document.addEventListener("feed-view-opened", initializeFeedMap);

@@ -28,6 +28,8 @@ let managerAccount = null;
 let accountAccessAvailable = false;
 let profileDetailsPending = false;
 let initialContentShown = false;
+let lastContentRead = 0;
+let contentRefreshPending = false;
 
 function applySharedAccount() {
   managerAccount = sharedAdmin ? sharedAccount : null;
@@ -44,7 +46,8 @@ const accountAccessReady = browserAccessReady.then(async (allowed) => {
     profileDetailsPending = true;
     initialContentShown = true;
     render();
-  } : undefined);
+  } : undefined, allowed && !browserPassRestored ? firstContentRequest : undefined);
+  lastContentRead = Date.now();
   applySharedAccount();
   accountAccessAvailable = allowed;
   return true;
@@ -57,9 +60,18 @@ const isReviewPage = !isManagementPage && reviewPageId !== null;
 const reviewAuthorId = pageUrl.searchParams.get("author");
 const isAuthorPage = !isManagementPage && !isReviewPage && reviewAuthorId !== null;
 const standaloneTab = !isManagementPage && !isReviewPage && !isAuthorPage ? pageUrl.searchParams.get("tab") : null;
-const isCommunityPage = standaloneTab === "community";
+let isCommunityPage = standaloneTab === "community";
 const isMyCommentsPage = standaloneTab === "my-comments";
 const isNotificationsPage = standaloneTab === "notifications";
+const isMainTabPage = !isManagementPage && !isReviewPage && !isAuthorPage && !isMyCommentsPage && !isNotificationsPage;
+const firstContentRequest = (isMainTabPage || isReviewPage) && Date.parse(cachedBrowserPass()?.expires_at) > Date.now()
+  ? cloudRequest(cloudClient.auth.getSession())
+    .then(async ({ session }) => session ? {
+      accessToken: session.access_token,
+      content: await loadSharedContent(Promise.resolve(session)),
+    } : null)
+    .catch(() => null)
+  : undefined;
 let reviewView = pageUrl.searchParams.get("view") === "mine" ? "mine" : "all";
 let reviewLoginRequest = null;
 const mapReviewSignupKey = "godeungeo-live-map-review-signup";
@@ -550,7 +562,7 @@ async function deleteReview(review, error) {
   window.location.replace("./#reviews-title");
 }
 
-function createPhotoGallery(photos, wrapPhoto) {
+function createPhotoGallery(photos, wrapPhoto, preloadCover = false) {
   const gallery = photoGalleryTemplate.content.firstElementChild.cloneNode(true);
   const track = gallery.querySelector(".photo-track");
   const counter = gallery.querySelector(".photo-count");
@@ -563,7 +575,7 @@ function createPhotoGallery(photos, wrapPhoto) {
     const slide = document.createElement("div");
     slide.className = "photo-slide";
     const image = document.createElement("img");
-    setClubImage(image, src);
+    setClubImage(image, src, preloadCover && index === 0);
     image.alt = wrapPhoto ? "" : `후기 사진 ${index + 1}`;
     image.draggable = false;
     slide.append(wrapPhoto ? wrapPhoto(image, index) : image);
@@ -1056,7 +1068,7 @@ function setupReviewDiscussion(card, reviewId) {
   updateCommentPanel();
 }
 
-function renderReview(review) {
+function renderReview(review, preloadCover = false) {
   const card = reviewTemplate.content.firstElementChild.cloneNode(true);
   const profile = displayProfile(review.author);
   avatar(card.querySelector(".avatar"), profile, "mini");
@@ -1117,7 +1129,7 @@ function renderReview(review) {
       }
       control.append(image);
       return control;
-    });
+    }, preloadCover);
     photoArea.append(gallery);
     photoArea.hidden = false;
     const sharedPhoto = isReviewPage && /^#photo-(\d+)$/.exec(pageUrl.hash);
@@ -1148,7 +1160,7 @@ function renderReviewPage(review) {
     document.title = "후기 상세 · 고등어봉초밥";
     return;
   }
-  const card = renderReview(review);
+  const card = renderReview(review, true);
   document.title = `${card.querySelector(".restaurant").textContent} 후기 · 고등어봉초밥`;
   reviewList.replaceChildren(card);
   renderAuthorTemperatures(reviewList, saved);
@@ -1158,7 +1170,7 @@ function renderReviewList(reviews, emptyMessage) {
   byId("review-count").textContent = `후기 ${reviews.length}개`;
   byId("empty").hidden = reviews.length > 0;
   byId("empty").textContent = emptyMessage;
-  reviewList.replaceChildren(...reviews.map(renderReview));
+  reviewList.replaceChildren(...reviews.map((review, index) => renderReview(review, index === 0)));
   renderAuthorTemperatures(reviewList, saved);
 }
 
@@ -1873,7 +1885,7 @@ if (isManagementPage) {
   byId("member-management").hidden = false;
   document.title = "회원 관리 · 고등어봉초밥";
 }
-if (isManagementPage || isAuthorPage || isCommunityPage || isMyCommentsPage || isNotificationsPage) byId("bottom-feed").removeAttribute("aria-current");
+if (isManagementPage || isAuthorPage || isMyCommentsPage || isNotificationsPage) byId("bottom-feed").removeAttribute("aria-current");
 if (isNotificationsPage) {
   byId("site-hero").hidden = true;
   byId("review-sample-note").hidden = true;
@@ -1890,14 +1902,54 @@ if (isMyCommentsPage) {
   myNavButton.setAttribute("aria-current", "page");
   document.title = "내가 쓴 댓글 · 고등어봉초밥";
 }
-if (isCommunityPage) {
-  byId("site-hero").hidden = true;
-  byId("review-sample-note").hidden = true;
-  byId("reviews").hidden = true;
-  byId("community").hidden = false;
-  byId("bottom-community").setAttribute("aria-current", "page");
-  document.title = "커뮤니티 · 고등어봉초밥";
+function showMainTab() {
+  const feedLink = byId("bottom-feed");
+  const communityLink = byId("bottom-community");
+  byId("site-hero").hidden = isCommunityPage;
+  byId("review-sample-note").hidden = isCommunityPage;
+  byId("reviews").hidden = isCommunityPage;
+  byId("community").hidden = !isCommunityPage;
+  (isCommunityPage ? feedLink : communityLink).removeAttribute("aria-current");
+  (isCommunityPage ? communityLink : feedLink).setAttribute("aria-current", "page");
+  document.title = isCommunityPage ? "커뮤니티 · 고등어봉초밥" : "고등어봉초밥";
+}
+
+function openMainTab(url, scrollToSection) {
+  if (!browserCanView()) {
+    lockExpiredBrowser();
+    return;
+  }
+  isCommunityPage = url.searchParams.get("tab") === "community";
+  reviewView = url.searchParams.get("view") === "mine" ? "mine" : "all";
+  showMainTab();
+  if (accountAccessAvailable) render();
+  if (!isCommunityPage) document.dispatchEvent(new Event("feed-view-opened"));
+  if (scrollToSection) {
+    if (!isCommunityPage && url.hash === "#reviews-title") {
+      const heading = byId("reviews-title");
+      heading.focus({ preventScroll: true });
+      heading.scrollIntoView({ block: "start" });
+    } else {
+      window.scrollTo(0, 0);
+    }
+  }
+  if (isCommunityPage && url.hash) focusLinkedCommunityComment();
+  if (Date.now() - lastContentRead > 15000) refreshWhenVisible();
+}
+
+if (isMainTabPage) {
+  showMainTab();
   setupCommunity();
+  for (const link of [byId("bottom-feed"), byId("bottom-community")]) {
+    link.addEventListener("click", (event) => {
+      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      const url = new URL(link.href);
+      if (url.href !== window.location.href) history.pushState(null, "", url);
+      openMainTab(url, true);
+    });
+  }
+  window.addEventListener("popstate", () => openMainTab(new URL(window.location.href), false));
 }
 if (isReviewPage || isAuthorPage) {
   byId("site-hero").hidden = true;
@@ -1937,17 +1989,26 @@ accountAccessReady.then(async (ready) => {
   }
 });
 
+function canRefreshVisibleContent() {
+  return !document.hidden && browserCanView()
+    && !reviewList.contains(document.activeElement) && !document.querySelector("dialog[open]");
+}
+
 async function refreshWhenVisible() {
-  if (document.hidden || reviewList.contains(document.activeElement)
-      || document.querySelector("dialog[open]") || !await accountAccessReady) return;
+  if (!await accountAccessReady || contentRefreshPending || !canRefreshVisibleContent()) return;
+  contentRefreshPending = true;
   try {
     const state = await refreshSharedState();
+    if (!canRefreshVisibleContent()) return;
+    lastContentRead = Date.now();
     if (JSON.stringify(state) === JSON.stringify(saved)) return;
     saved = state;
     applySharedAccount();
     render();
   } catch {
     // A temporary connectivity issue should not erase the view.
+  } finally {
+    contentRefreshPending = false;
   }
 }
 document.addEventListener("visibilitychange", refreshWhenVisible);
@@ -1956,9 +2017,10 @@ window.addEventListener("pageshow", ({ persisted }) => { if (persisted) refreshW
 const loginEntry = pageUrl.searchParams.get("login");
 if (loginEntry === "1" || (isManagementPage && loginEntry === "admin")) {
   Promise.all([accountAccessReady, browserGuideReady]).then(([ready]) => {
-    if (!ready) return;
-    pageUrl.searchParams.delete("login");
-    history.replaceState(null, "", pageUrl);
+    const currentUrl = new URL(window.location.href);
+    if (!ready || currentUrl.searchParams.get("login") !== loginEntry) return;
+    currentUrl.searchParams.delete("login");
+    history.replaceState(null, "", currentUrl);
     if (loginEntry === "admin") {
       if (!sharedAdmin) showAdminLogin();
     } else {
