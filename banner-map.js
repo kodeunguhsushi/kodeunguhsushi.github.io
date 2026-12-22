@@ -724,6 +724,8 @@ async function startBannerMap() {
 function initializeFeedMap() {
   document.removeEventListener("feed-view-opened", initializeFeedMap);
   profileDataReady.then(addMapRestaurantSearch);
+  // Load the SDK while the feed fetches data, then render the map after the first feed paint.
+  loadGoogleMaps().catch(() => {});
   Promise.race([firstContentReady, accountAccessReady]).then(startBannerMap);
 }
 

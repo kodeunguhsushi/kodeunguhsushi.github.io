@@ -28,6 +28,8 @@ function loadGoogleMaps() {
       v: "weekly",
       language: "ko",
       region: "KR",
+      libraries: "maps,marker",
+      map_ids: googleMapId,
     });
     script.src = url.href;
     script.async = true;
