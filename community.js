@@ -28,7 +28,7 @@ function communityCommentHearts(commentId) {
 }
 
 function refreshCommunityHearts() {
-  if (communityHeartRequest || !browserCanView() || !isCommunityPage) return;
+  if (communityHeartRequest || !browserCanView() || (!isCommunityPage && !(isPopularPage && activeAccount))) return;
   const version = communityHeartVersion;
   communityHeartRequest = cloudRows("sushi_topic_comment_hearts", "comment_key,owner_id", "key").then((rows) => {
     if (version !== communityHeartVersion || !browserCanView()) return;
@@ -41,6 +41,7 @@ function refreshCommunityHearts() {
     if (JSON.stringify([...next]) === JSON.stringify([...communityHearts])) return;
     communityHearts = next;
     if (isCommunityPage) renderCommunity();
+    else if (isPopularPage && activeAccount && memberRankingMetric === "sentHearts") renderMemberRanking();
   }).catch(() => {}).finally(() => { communityHeartRequest = null; });
 }
 

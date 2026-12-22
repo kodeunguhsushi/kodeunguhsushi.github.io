@@ -40,7 +40,7 @@ function applySharedAccount() {
 
 const accountAccessReady = browserAccessReady.then(async (allowed) => {
   if (!allowed && !isManagementPage) return false;
-  const showEarly = !isManagementPage && !isAuthorPage && !isMyCommentsPage && !isNotificationsPage;
+  const showEarly = !isManagementPage && !isAuthorPage && !isMyCommentsPage && !isNotificationsPage && !isPopularPage;
   saved = await refreshSharedState(showEarly ? (state, account) => {
     saved = state;
     activeAccount = hasAccount(account, state) ? account : null;
@@ -66,7 +66,8 @@ const standaloneTab = !isManagementPage && !isReviewPage && !isAuthorPage ? page
 let isCommunityPage = standaloneTab === "community";
 const isMyCommentsPage = standaloneTab === "my-comments";
 const isNotificationsPage = standaloneTab === "notifications";
-const isMainTabPage = !isManagementPage && !isReviewPage && !isAuthorPage && !isMyCommentsPage && !isNotificationsPage;
+const isPopularPage = standaloneTab === "popular";
+const isMainTabPage = !isManagementPage && !isReviewPage && !isAuthorPage && !isMyCommentsPage && !isNotificationsPage && !isPopularPage;
 const firstContentRequest = feedStartupRequest.then((startup) => {
   if (!Array.isArray(startup?.items) || !Array.isArray(startup.profiles)) return null;
   // Larger feeds use the full paged read before review editing becomes available.
@@ -517,7 +518,7 @@ function reviewLikes(state, reviewId, commentId = null) {
   return (commentId ? state.commentLikes?.[reviewId]?.[commentId] : state.likes?.[reviewId]) || [];
 }
 
-function countReviewActivity(state) {
+function countMemberActivity(state, { includeCommunity = false } = {}) {
   const activity = new Map();
 
   function forAccount(account) {
@@ -543,6 +544,15 @@ function countReviewActivity(state) {
       addHearts(comment.author, reviewLikes(state, review.id, comment.id));
     }
   }
+  if (includeCommunity) {
+    for (const topic of communityTopics(state)) {
+      for (const comment of state.communityComments?.[topic.id] || []) {
+        if (comment.deleted) continue;
+        forAccount(comment.author).comments++;
+        addHearts(comment.author, communityCommentHearts(comment.id));
+      }
+    }
+  }
   return activity;
 }
 
@@ -550,7 +560,7 @@ function preserveTemperatureLevels(before, after) {
   if (before.likes === after.likes && before.commentLikes === after.commentLikes) return after;
   const levels = new Map(Object.entries(before.profileTemperatureLevels || {}));
   // Stored levels record the highest heart total in groups of five.
-  for (const activity of [countReviewActivity(before), countReviewActivity(after)]) {
+  for (const activity of [countMemberActivity(before), countMemberActivity(after)]) {
     for (const [author, { receivedHearts }] of activity) {
       const level = Math.floor(receivedHearts / heartsPerStoredTemperatureLevel);
       if (level > (levels.get(author) || 0)) levels.set(author, level);
@@ -585,7 +595,7 @@ function renderTemperature(element, state, account, total) {
 }
 
 function renderProfileStats(container, state, account) {
-  const total = countReviewActivity(state).get(account)?.receivedHearts || 0;
+  const total = countMemberActivity(state).get(account)?.receivedHearts || 0;
   container.querySelector(".profile-heart-count").textContent = `${total.toLocaleString("ko-KR")}개`;
   renderTemperature(container.querySelector(".profile-temperature"), state, account, total);
   const ratings = state.posts.filter((review) => review.author === account && isReviewRating(review.rating));
@@ -599,7 +609,7 @@ function renderAuthorTemperatures(container, state) {
   if (profileDetailsPending) return;
   const badges = container.querySelectorAll(".author-temperature[data-author]");
   if (!badges.length) return;
-  const activity = countReviewActivity(state);
+  const activity = countMemberActivity(state);
   for (const badge of badges) {
     const account = badge.dataset.author;
     renderTemperature(badge, state, account, activity.get(account)?.receivedHearts || 0);
@@ -1401,7 +1411,7 @@ function renderMemberManagement() {
     .filter((id) => hasAccount(id))
     .map((id) => ({ id, name: displayProfile(id).name }))
     .sort((left, right) => left.name.localeCompare(right.name, "ko-KR"));
-  const activity = countReviewActivity(saved);
+  const activity = countMemberActivity(saved);
   byId("approved-member-count").textContent = `${members.length.toLocaleString("ko-KR")}명`;
   byId("approved-members-empty").hidden = members.length > 0;
   byId("member-activity-table").hidden = members.length === 0;
@@ -1422,9 +1432,15 @@ function renderMemberManagement() {
   }));
 }
 
+function renderTopAccountLinks() {
+  const canManage = canManageMembers();
+  byId("manage-link").hidden = !canManage;
+  byId("popular-link").hidden = !activeAccount || profileDetailsPending || canManage;
+}
+
 function render() {
   const signedIn = Boolean(activeAccount);
-  byId("manage-link").hidden = !canManageMembers();
+  renderTopAccountLinks();
   accountTrigger.hidden = !accountAccessAvailable || signedIn;
   renderNotificationActivity(saved);
   byId("edit-profile").hidden = !signedIn;
@@ -1437,6 +1453,10 @@ function render() {
     return;
   }
   if (isNotificationsPage) return;
+  if (isPopularPage) {
+    renderPopularPage();
+    return;
+  }
   const allReviews = saved.posts;
   if (isReviewPage) {
     renderReviewPage(allReviews.find((review) => review.id === reviewPageId));
@@ -1823,7 +1843,7 @@ function setReviewView(view) {
 
 reviewViewButtons.forEach((button) => button.addEventListener("click", () => setReviewView(button.dataset.view)));
 byId("profile-my-reviews").addEventListener("click", (event) => {
-  if (isReviewPage || isAuthorPage || isManagementPage || isCommunityPage || isMyCommentsPage || isNotificationsPage || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  if (isReviewPage || isAuthorPage || isManagementPage || isCommunityPage || isMyCommentsPage || isNotificationsPage || isPopularPage || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
   accountDialog.close();
   setReviewView("mine");
@@ -1929,7 +1949,7 @@ reviewDialog.addEventListener("cancel", (event) => {
 });
 
 function takeSignupPlace() {
-  if (isReviewPage || isAuthorPage || isManagementPage || isCommunityPage || isMyCommentsPage || isNotificationsPage) return null;
+  if (isReviewPage || isAuthorPage || isManagementPage || isCommunityPage || isMyCommentsPage || isNotificationsPage || isPopularPage) return null;
   try {
     const place = JSON.parse(sessionStorage.getItem(mapReviewSignupKey));
     sessionStorage.removeItem(mapReviewSignupKey);
@@ -1945,7 +1965,15 @@ if (isManagementPage) {
   byId("member-management").hidden = false;
   document.title = "회원 관리 · 고등어봉초밥";
 }
-if (isManagementPage || isAuthorPage || isMyCommentsPage || isNotificationsPage) byId("bottom-feed").removeAttribute("aria-current");
+if (isManagementPage || isAuthorPage || isMyCommentsPage || isNotificationsPage || isPopularPage) byId("bottom-feed").removeAttribute("aria-current");
+if (isPopularPage) {
+  byId("site-hero").hidden = true;
+  byId("reviews").hidden = true;
+  byId("popular").hidden = false;
+  byId("popular-link").setAttribute("aria-current", "page");
+  document.title = "인기글 · 고등어봉초밥";
+  setupPopularPage();
+}
 if (isNotificationsPage) {
   byId("site-hero").hidden = true;
   byId("reviews").hidden = true;
@@ -2029,7 +2057,7 @@ accountAccessReady.then(async (ready) => {
   byId("storage-status").hidden = ready || browserAccess.required;
   profileDetailsPending = false;
   if (initialContentShown) {
-    byId("manage-link").hidden = !canManageMembers();
+    renderTopAccountLinks();
     renderAuthorTemperatures(reviewList, saved);
   } else {
     render();
@@ -2061,7 +2089,7 @@ async function refreshWhenVisible() {
     const state = await refreshSharedState();
     if (!canRefreshVisibleContent()) return;
     lastContentRead = Date.now();
-    if (JSON.stringify(state) === JSON.stringify(saved)) return;
+    if (JSON.stringify(state) === JSON.stringify(saved) && !isPopularPage) return;
     saved = state;
     applySharedAccount();
     render();
