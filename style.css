@@ -160,8 +160,6 @@ label { display: block; font-weight: 750; font-size: .9rem; }
 input, textarea { width: 100%; color: var(--ink); background: var(--panel); border: 1px solid var(--field); border-radius: 8px; padding: 9px 11px; }
 textarea { resize: vertical; min-height: 64px; }
 .reviews { min-width: 0; }
-.birthday-notice { display: flex; align-items: center; gap: 9px; margin: 0 0 16px; padding: 10px 13px; border: 1px solid #c8dbf8; border-radius: 10px; background: var(--accent-light); color: var(--accent-ink); font-size: .86rem; font-weight: 750; }
-.birthday-notice span { flex: none; font-size: 1rem; line-height: 1; }
 .section-head { margin-bottom: 16px; }
 #reviews-title:focus { outline: none; }
 .review-view { display: flex; gap: 5px; margin-bottom: 12px; }
