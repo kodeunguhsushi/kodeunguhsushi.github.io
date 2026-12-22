@@ -219,13 +219,31 @@ function createPhotoAttachments(form, limit) {
     return 0;
   }
 
-  function photoAt(x, y) {
-    const item = document.elementFromPoint(x, y)?.closest("li");
-    return item?.parentElement === previews ? item : null;
+  function dragTargetAt(x, y) {
+    const hit = document.elementFromPoint(x, y);
+    const item = hit?.closest("li");
+    if (item?.parentElement === previews) return item;
+    if (!previews.contains(hit)) return null;
+
+    // Accept drops in the space between thumbnails.
+    let nearest = null;
+    let closest = 18;
+    for (const tile of previews.children) {
+      const rect = tile.getBoundingClientRect();
+      const dx = Math.max(rect.left - x, 0, x - rect.right);
+      const dy = Math.max(rect.top - y, 0, y - rect.bottom);
+      const distance = Math.hypot(dx, dy);
+      if (distance < closest) {
+        nearest = tile;
+        closest = distance;
+      }
+    }
+    return nearest;
   }
 
   function updateDrag() {
-    const { x, y, source } = drag;
+    const { x, y, source, thumbnail } = drag;
+    thumbnail.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`;
     const strip = previews.getBoundingClientRect();
     if (y >= strip.top && y <= strip.bottom && previews.scrollWidth > previews.clientWidth) {
       previews.scrollLeft += dragScrollStep(x, strip.left, strip.right);
@@ -234,7 +252,7 @@ function createPhotoAttachments(form, limit) {
     if (x >= viewport.left && x <= viewport.right && dialog.scrollHeight > dialog.clientHeight) {
       dialog.scrollTop += dragScrollStep(y, viewport.top, viewport.bottom);
     }
-    const target = photoAt(x, y);
+    const target = dragTargetAt(x, y);
     if (drag.target !== target) {
       drag.target?.classList.remove("photo-drop-target");
       if (target !== source) target?.classList.add("photo-drop-target");
@@ -246,58 +264,110 @@ function createPhotoAttachments(form, limit) {
   function clearDrag() {
     if (!drag) return;
     cancelAnimationFrame(drag.frame);
+    drag.thumbnail?.remove();
     drag.source.classList.remove("photo-drag-source");
     drag.target?.classList.remove("photo-drop-target");
     previews.classList.remove("is-photo-dragging");
     drag = null;
   }
 
-  previews.addEventListener("pointerdown", (event) => {
-    if (!event.isPrimary || event.button !== 0 || previews.inert || drag) return;
+  function startDrag(target, kind, id, x, y) {
+    const order = target.closest(".photo-order");
+    if (!order || previews.inert || drag) return false;
     suppressDragClick = false;
-    const order = event.target.closest(".photo-order");
-    if (!order) return;
-    const { pointerId, clientX: x, clientY: y } = event;
-    drag = { pointerId, startX: x, startY: y, x, y, source: order.parentElement, target: null, frame: 0 };
-    order.setPointerCapture(pointerId);
-  });
+    drag = { kind, id, order, source: order.parentElement, startX: x, startY: y, x, y, target: null, frame: 0, thumbnail: null };
+    return true;
+  }
 
-  previews.addEventListener("pointermove", (event) => {
-    if (drag?.pointerId !== event.pointerId) return;
-    drag.x = event.clientX;
-    drag.y = event.clientY;
-    if (drag.frame || Math.hypot(drag.x - drag.startX, drag.y - drag.startY) < 7) return;
+  function moveDrag(x, y) {
+    drag.x = x;
+    drag.y = y;
+    if (drag.thumbnail || Math.hypot(x - drag.startX, y - drag.startY) < 7) return;
+    const image = drag.order.querySelector("img");
+    const thumbnail = image.cloneNode();
+    thumbnail.className = "photo-drag-preview";
+    thumbnail.setAttribute("aria-hidden", "true");
+    thumbnail.style.width = `${image.offsetWidth}px`;
+    thumbnail.style.height = `${image.offsetHeight}px`;
+    drag.thumbnail = thumbnail;
     previews.classList.add("is-photo-dragging");
     drag.source.classList.add("photo-drag-source");
+    dialog.append(thumbnail);
     updateDrag();
-  });
+  }
 
-  previews.addEventListener("pointerup", (event) => {
-    if (drag?.pointerId !== event.pointerId) return;
-    if (!drag.frame) {
+  function dropDrag(x, y) {
+    if (!drag.thumbnail) {
+      const { kind, order } = drag;
       clearDrag();
+      if (kind === "touch" && order.contains(document.elementFromPoint(x, y))) order.click();
       return;
     }
     const items = [...previews.children];
     const from = items.indexOf(drag.source);
-    const to = items.indexOf(photoAt(event.clientX, event.clientY));
-    suppressDragClick = true;
+    const to = items.indexOf(dragTargetAt(x, y));
+    suppressDragClick = drag.kind === "pointer";
     clearDrag();
-    if (to !== -1) movePhoto(from, to);
+    if (from !== -1 && to !== -1) movePhoto(from, to);
+  }
+
+  function usesTouchEvents(event) {
+    return event.pointerType === "touch" && typeof TouchEvent === "function";
+  }
+
+  previews.addEventListener("pointerdown", (event) => {
+    if (!event.isPrimary || event.button !== 0 || usesTouchEvents(event)) return;
+    suppressDragClick = false;
+    if (startDrag(event.target, "pointer", event.pointerId, event.clientX, event.clientY)) {
+      drag.order.setPointerCapture(event.pointerId);
+    }
+  });
+  previews.addEventListener("pointermove", (event) => {
+    if (drag?.kind === "pointer" && drag.id === event.pointerId) moveDrag(event.clientX, event.clientY);
+  });
+  previews.addEventListener("pointerup", (event) => {
+    if (drag?.kind === "pointer" && drag.id === event.pointerId) dropDrag(event.clientX, event.clientY);
   });
 
   function cancelPointerDrag(event) {
-    if (drag?.pointerId === event.pointerId) clearDrag();
+    if (drag?.kind === "pointer" && drag.id === event.pointerId) clearDrag();
   }
   previews.addEventListener("pointercancel", cancelPointerDrag);
   previews.addEventListener("lostpointercapture", cancelPointerDrag);
+
+  function changedDragTouch(event) {
+    if (drag?.kind !== "touch") return null;
+    return Array.from(event.changedTouches).find((touch) => touch.identifier === drag.id);
+  }
+  // Handle touch directly so in-app browsers cannot turn a photo drag into a page swipe.
+  previews.addEventListener("touchstart", (event) => {
+    const touch = event.changedTouches[0];
+    if (event.touches.length === 1 && startDrag(touch.target, "touch", touch.identifier, touch.clientX, touch.clientY)) {
+      event.preventDefault();
+    }
+  }, { passive: false });
+  previews.addEventListener("touchmove", (event) => {
+    const touch = changedDragTouch(event);
+    if (!touch) return;
+    event.preventDefault();
+    moveDrag(touch.clientX, touch.clientY);
+  }, { passive: false });
+  previews.addEventListener("touchend", (event) => {
+    const touch = changedDragTouch(event);
+    if (!touch) return;
+    event.preventDefault();
+    dropDrag(touch.clientX, touch.clientY);
+  }, { passive: false });
+  previews.addEventListener("touchcancel", (event) => {
+    if (changedDragTouch(event)) clearDrag();
+  });
+
   previews.addEventListener("click", (event) => {
     if (!suppressDragClick || event.detail === 0) return;
     suppressDragClick = false;
     event.preventDefault();
     event.stopPropagation();
   }, true);
-
 
   function render() {
     const canReorder = attachments.length > 1;

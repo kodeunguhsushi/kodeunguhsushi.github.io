@@ -240,6 +240,7 @@ h2 { font-size: 1.35rem; line-height: 1.24; letter-spacing: -.045em; }
 .photo-order::after { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; content: ""; }
 .is-photo-dragging .photo-order { cursor: grabbing; }
 .photo-drag-source { opacity: .55; }
+.photo-drag-preview { position: fixed; top: 0; left: 0; z-index: 5; display: block; border: 2px solid white; border-radius: 12px; object-fit: cover; box-shadow: 0 5px 16px #19263855; pointer-events: none; }
 .photo-order[aria-pressed="true"]::after,
 .photo-drop-target .photo-order::after { box-shadow: inset 0 0 0 3px #fff, inset 0 0 0 6px var(--accent); }
 .photo-order span { position: absolute; bottom: 4px; left: 4px; display: grid; min-width: 22px; height: 22px; padding-inline: 3px; place-items: center; border-radius: 6px; background: #192638e6; color: #fff; font-size: .75rem; font-weight: 750; }
