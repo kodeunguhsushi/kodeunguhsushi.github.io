@@ -1,5 +1,5 @@
-const cloudProjectUrl = "https://yrzitphzilmiwqczcqcy.supabase.co";
-const cloudPublishableKey = "sb_publishable__nHoBrups60HBiXbinN44A__-oAFcTY";
+const cloudProjectUrl = "https://hcbsmnjkhaphiznxssst.supabase.co";
+const cloudPublishableKey = "sb_publishable_RMC7xiHzVS_7adbYqo1GAA_ztxo3VK6";
 const cloudClient = globalThis.supabase?.createClient(
   cloudProjectUrl,
   cloudPublishableKey,
