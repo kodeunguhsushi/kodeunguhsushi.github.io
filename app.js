@@ -132,12 +132,10 @@ const profilePhotoCount = byId("profile-photo-count");
 const profilePreview = byId("profile-preview");
 const profileError = byId("profile-error");
 const photoInput = byId("review-images");
-const reviewPhotoCount = byId("review-photo-count");
-const reviewPhotoPreviews = byId("review-photo-previews");
+const reviewPhotos = createPhotoAttachments(reviewForm, maxReviewPhotos);
 const announce = byId("announcement");
 const formatter = new Intl.DateTimeFormat("ko-KR", { dateStyle: "medium", timeZone: "Asia/Seoul" });
 let profilePreviewUrl = "";
-const pendingReviewPhotos = [];
 let restaurantSearchTimer;
 let restaurantSearchVersion = 0;
 let selectedReviewPlace = null;
@@ -1459,21 +1457,15 @@ reviewDialog.addEventListener("close", () => {
   if (reviewDialog.open) return;
   editingReview = null;
   selectedReviewPlace = null;
-  clearPendingReviewPhotos();
-  reviewPhotoPreviews.replaceChildren();
+  reviewPhotos.reset();
   clearRestaurantResults();
 });
-
-function clearPendingReviewPhotos() {
-  for (const { preview } of pendingReviewPhotos.splice(0)) URL.revokeObjectURL(preview);
-}
 
 photoInput.addEventListener("change", () => {
   const files = [...photoInput.files];
   photoInput.value = "";
   const error = byId("review-error");
-  const attachedCount = (editingReview?.photos.length || 0) + pendingReviewPhotos.length;
-  if (attachedCount + files.length > maxReviewPhotos) {
+  if (reviewPhotos.count + files.length > maxReviewPhotos) {
     error.textContent = `후기 사진은 최대 ${maxReviewPhotos}장까지 첨부할 수 있어요.`;
     return;
   }
@@ -1482,47 +1474,14 @@ photoInput.addEventListener("change", () => {
     return;
   }
   error.textContent = "";
-  pendingReviewPhotos.push(...files.map((file) => ({ file, preview: URL.createObjectURL(file) })));
-  renderReviewPhotoPreviews();
+  reviewPhotos.add(files);
 });
-
-function renderReviewPhotoPreviews() {
-  const savedPhotos = editingReview?.photos || [];
-  const photos = [...savedPhotos, ...pendingReviewPhotos.map(({ preview }) => preview)];
-  reviewPhotoCount.textContent = `${photos.length}/${maxReviewPhotos}`;
-  photoInput.disabled = photos.length >= maxReviewPhotos;
-  reviewPhotoPreviews.hidden = photos.length === 0;
-  reviewPhotoPreviews.replaceChildren(...photos.map((src, index) => {
-    const item = document.createElement("li");
-    const photo = document.createElement("img");
-    setClubImage(photo, src);
-    photo.alt = `후기 사진 ${index + 1}`;
-    const remove = document.createElement("button");
-    remove.type = "button";
-    remove.textContent = "×";
-    remove.setAttribute("aria-label", `후기 사진 ${index + 1} 빼기`);
-    remove.addEventListener("click", () => {
-      if (reviewSubmit.disabled) return;
-      if (index < savedPhotos.length) {
-        savedPhotos.splice(index, 1);
-      } else {
-        const [removed] = pendingReviewPhotos.splice(index - savedPhotos.length, 1);
-        URL.revokeObjectURL(removed.preview);
-      }
-      renderReviewPhotoPreviews();
-      const next = reviewPhotoPreviews.querySelectorAll("button")[index];
-      (next || photoInput).focus();
-    });
-    item.append(photo, remove);
-    return item;
-  }));
-}
 
 function openReviewForm(review = null, place = null) {
   reviewForm.reset();
-  clearPendingReviewPhotos();
+  reviewPhotos.reset(review?.photos);
   showReviewCategoryOptions(review ? reviewCategoryName(review) : noReviewCategory);
-  editingReview = review ? { review, photos: [...review.photos] } : null;
+  editingReview = review;
   selectedReviewPlace = null;
   clearRestaurantResults();
   byId("writer-title").textContent = review ? "후기 수정" : "후기 작성";
@@ -1542,7 +1501,6 @@ function openReviewForm(review = null, place = null) {
     setGoogleReviewPlace(place.id, place.location, place.name);
   }
   updateRatingPicker();
-  renderReviewPhotoPreviews();
   byId("review-error").textContent = "";
   reviewDialog.showModal();
   (place ? byId("writer-title") : review ? reviewBodyInput : restaurantInput).focus();
@@ -1768,15 +1726,12 @@ reviewForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (reviewSubmit.disabled || !activeAccount) return;
   const error = byId("review-error");
-  const edit = editingReview;
-  const previous = edit?.review;
-  const keptPhotos = edit?.photos.slice() || [];
+  const previous = editingReview;
   const restaurant = restaurantInput.value.trim();
   const selected = selectedReviewPlace;
   const body = reviewBodyInput.value.trim();
   const category = normalizeReviewCategory(reviewCategoryInput.value);
   const rating = Number(ratingOptions.querySelector(":checked")?.value ?? 0);
-  const files = pendingReviewPhotos.map(({ file }) => file);
   error.textContent = "";
   if (!restaurant || !body) {
     error.textContent = "음식점 이름과 후기를 입력해 주세요.";
@@ -1787,7 +1742,7 @@ reviewForm.addEventListener("submit", async (event) => {
     reviewCategoryInput.focus();
     return;
   }
-  if (keptPhotos.length + files.length > maxReviewPhotos) {
+  if (reviewPhotos.count > maxReviewPhotos) {
     error.textContent = `후기 사진은 최대 ${maxReviewPhotos}장까지 첨부할 수 있어요.`;
     return;
   }
@@ -1795,42 +1750,33 @@ reviewForm.addEventListener("submit", async (event) => {
   const author = activeAccount;
   reviewSubmit.disabled = true;
   reviewClose.disabled = true;
-  photoInput.disabled = true;
-  const photos = [];
-  try {
-    for (const file of files) photos.push(await makePhoto(file));
-  } catch {
-    error.textContent = "사진을 읽지 못했습니다. 다른 사진으로 다시 시도해 주세요.";
-    return;
-  } finally {
-    reviewSubmit.disabled = false;
-    reviewClose.disabled = false;
-    photoInput.disabled = keptPhotos.length + files.length >= maxReviewPhotos;
-  }
-  const updates = {
-    body,
-    category: undefined,
-    categoryName: category === noReviewCategory ? undefined : category,
-    photos: [...keptPhotos, ...photos],
-    rating: isReviewRating(rating) ? rating : undefined,
-    restaurant: undefined,
-    placeId: undefined,
-    placeQuery: undefined,
-    placeProvider: undefined,
-  };
-  if (selected) {
-    updates.placeId = selected.place.id;
-    updates.placeQuery = selected.query;
-    updates.placeProvider = selected.place.provider;
-  } else if (previous?.placeId && restaurant === previous.placeQuery?.trim()) {
-    updates.placeId = previous.placeId;
-    updates.placeQuery = previous.placeQuery;
-    updates.placeProvider = previous.placeProvider;
-  } else {
-    updates.restaurant = restaurant;
-  }
+  reviewPhotos.setBusy(true);
+  let photos;
   let staleReview = false;
   try {
+    photos = await reviewPhotos.encode();
+    const updates = {
+      body,
+      category: undefined,
+      categoryName: category === noReviewCategory ? undefined : category,
+      photos,
+      rating: isReviewRating(rating) ? rating : undefined,
+      restaurant: undefined,
+      placeId: undefined,
+      placeQuery: undefined,
+      placeProvider: undefined,
+    };
+    if (selected) {
+      updates.placeId = selected.place.id;
+      updates.placeQuery = selected.query;
+      updates.placeProvider = selected.place.provider;
+    } else if (previous?.placeId && restaurant === previous.placeQuery?.trim()) {
+      updates.placeId = previous.placeId;
+      updates.placeQuery = previous.placeQuery;
+      updates.placeProvider = previous.placeProvider;
+    } else {
+      updates.restaurant = restaurant;
+    }
     await saveChanges((state) => {
       if (!previous) {
         const review = { id: crypto.randomUUID(), author, date: new Date().toISOString(), ...updates };
@@ -1845,10 +1791,14 @@ reviewForm.addEventListener("submit", async (event) => {
       return { ...state, posts };
     });
   } catch {
-    error.textContent = staleReview
-      ? "다른 탭에서 이 후기가 변경됐어요. 새로고침 후 다시 시도해 주세요."
-      : "브라우저에 저장할 수 없습니다. 사진을 줄여 다시 시도해 주세요.";
+    if (staleReview) error.textContent = "다른 탭에서 이 후기가 변경됐어요. 새로고침 후 다시 시도해 주세요.";
+    else if (photos) error.textContent = "브라우저에 저장할 수 없습니다. 사진을 줄여 다시 시도해 주세요.";
+    else error.textContent = "사진을 읽지 못했습니다. 다른 사진으로 다시 시도해 주세요.";
     return;
+  } finally {
+    reviewSubmit.disabled = false;
+    reviewClose.disabled = false;
+    reviewPhotos.setBusy(false);
   }
   reviewDialog.close();
   document.dispatchEvent(new Event("review-categories-changed"));

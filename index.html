@@ -23,17 +23,17 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="preconnect" href="https://hcbsmnjkhaphiznxssst.supabase.co" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..900&amp;display=swap" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="./style.css?v=review-heading-focus">
+  <link rel="stylesheet" href="./style.css?v=photo-order">
   <script src="./kakao-maps.js" data-kakao-maps-key="9cca2c91d44d347af6a253d596c06b08" defer></script>
   <script src="./google-maps.js?v=map-startup" data-google-maps-key="AIzaSyAsbT01iz8ZkPuL5cWgd87Yfi_LML6bKAY" data-google-map-id="b03e394f5cefa157fd13182b" defer></script>
-  <script src="./profile-data.js?v=member-login" defer></script>
+  <script src="./profile-data.js?v=photo-order" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous" defer></script>
   <script src="./cloud-members.js?v=seoul-20261222" defer></script>
   <script src="./browser-access.js?v=feed-startup" defer></script>
   <script src="./browser-guide.js?v=show-once" defer></script>
-  <script src="./community.js?v=fast-feed" defer></script>
+  <script src="./community.js?v=photo-order" defer></script>
   <script src="./notifications.js?v=browser-access" defer></script>
-  <script src="./app.js?v=feed-startup" defer></script>
+  <script src="./app.js?v=photo-order" defer></script>
   <script src="./banner-map.js?v=map-startup" defer></script>
 </head>
 <body class="has-bottom-nav">
@@ -408,8 +408,10 @@
           <span class="photo-upload-count" id="review-photo-count" aria-live="polite">0/10</span>
           <input type="file" id="review-images" accept="image/jpeg,image/png,image/webp" aria-describedby="review-photo-count" multiple>
         </div>
-        <ul class="review-photo-previews" id="review-photo-previews" aria-label="첨부한 후기 사진" hidden></ul>
+        <ul class="review-photo-previews" id="review-photo-previews" aria-label="첨부한 후기 사진" aria-describedby="review-photo-order-hint" hidden></ul>
       </div>
+      <p class="photo-order-hint" id="review-photo-order-hint" hidden>사진을 누른 뒤 옮길 위치의 사진을 눌러 주세요.</p>
+      <p class="photo-order-status sr-only" role="status"></p>
       <p class="error" id="review-error" role="alert"></p>
       <button class="primary" type="submit">후기 올리기</button>
     </form>
@@ -462,8 +464,10 @@
           <span class="photo-upload-count" id="community-photo-count" aria-live="polite"></span>
           <input type="file" id="community-comment-photos" accept="image/jpeg,image/png,image/webp" aria-label="댓글 사진 첨부" aria-describedby="community-photo-count" multiple>
         </div>
-        <ul class="review-photo-previews" aria-label="첨부한 댓글 사진" hidden></ul>
+        <ul class="review-photo-previews" aria-label="첨부한 댓글 사진" aria-describedby="community-photo-order-hint" hidden></ul>
       </div>
+      <p class="photo-order-hint" id="community-photo-order-hint" hidden>사진을 누른 뒤 옮길 위치의 사진을 눌러 주세요.</p>
+      <p class="photo-order-status sr-only" role="status"></p>
       <p class="community-error" role="alert"></p>
       <div class="community-form-actions"><button class="primary" type="submit">댓글 올리기</button></div>
     </form>

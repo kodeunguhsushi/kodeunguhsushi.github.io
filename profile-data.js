@@ -189,3 +189,104 @@ async function makePhoto(file, maxSize = 1100) {
     bitmap.close();
   }
 }
+
+function createPhotoAttachments(form, limit) {
+  const input = form.querySelector(".photo-upload input");
+  const previews = form.querySelector(".review-photo-previews");
+  const count = form.querySelector(".photo-upload-count");
+  const hint = form.querySelector(".photo-order-hint");
+  const status = form.querySelector(".photo-order-status");
+  const attachments = [];
+  let selected = null;
+
+  function render() {
+    const canReorder = attachments.length > 1;
+    count.textContent = `${attachments.length}/${limit}`;
+    input.disabled = previews.inert || attachments.length >= limit;
+    previews.hidden = attachments.length === 0;
+    hint.hidden = !canReorder;
+    previews.replaceChildren(...attachments.map((attachment, index) => {
+      const item = document.createElement("li");
+      const image = document.createElement("img");
+      const position = index + 1;
+      image.alt = canReorder ? "" : `첨부 사진 ${position}`;
+      setClubImage(image, attachment.url);
+      if (canReorder) {
+        const order = document.createElement("button");
+        order.type = "button";
+        order.className = "photo-order";
+        order.setAttribute("aria-label", `${position}번 사진`);
+        order.setAttribute("aria-pressed", String(selected === attachment));
+        const number = document.createElement("span");
+        number.textContent = position;
+        number.setAttribute("aria-hidden", "true");
+        order.append(image, number);
+        order.addEventListener("click", () => {
+          if (selected === attachment) {
+            selected = null;
+            status.textContent = "사진 선택을 취소했어요.";
+          } else if (selected) {
+            const from = attachments.indexOf(selected);
+            attachments.splice(from, 1);
+            attachments.splice(index, 0, selected);
+            selected = null;
+            status.textContent = `${from + 1}번 사진을 ${position}번으로 옮겼어요.`;
+          } else {
+            selected = attachment;
+            status.textContent = `${position}번 사진을 선택했어요. 옮길 위치를 눌러 주세요.`;
+          }
+          render();
+          previews.children[index].querySelector(".photo-order").focus({ preventScroll: true });
+        });
+        item.append(order);
+      } else {
+        item.append(image);
+      }
+
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "photo-remove";
+      remove.textContent = "×";
+      remove.setAttribute("aria-label", `첨부 사진 ${position} 빼기`);
+      remove.addEventListener("click", () => {
+        attachments.splice(index, 1);
+        if (attachment.file) URL.revokeObjectURL(attachment.url);
+        if (selected === attachment || attachments.length < 2) {
+          selected = null;
+          status.textContent = "";
+        }
+        render();
+        const next = Math.min(index, attachments.length - 1);
+        (previews.children[next]?.querySelector(".photo-remove") || input).focus();
+      });
+      item.append(remove);
+      return item;
+    }));
+  }
+
+  return {
+    get count() { return attachments.length; },
+    add(files) {
+      for (const file of files) attachments.push({ file, url: URL.createObjectURL(file) });
+      render();
+    },
+    reset(urls = []) {
+      for (const { file, url } of attachments.splice(0)) {
+        if (file) URL.revokeObjectURL(url);
+      }
+      for (const url of urls) attachments.push({ url });
+      selected = null;
+      status.textContent = "";
+      render();
+    },
+    setBusy(busy) {
+      previews.inert = busy;
+      input.disabled = busy || attachments.length >= limit;
+    },
+    async encode() {
+      const photos = [];
+      for (const { file, url } of attachments) photos.push(file ? await makePhoto(file) : url);
+      return photos;
+    },
+  };
+}
