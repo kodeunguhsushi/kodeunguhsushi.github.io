@@ -723,10 +723,8 @@ async function startBannerMap() {
 
 function initializeFeedMap() {
   document.removeEventListener("feed-view-opened", initializeFeedMap);
-  profileDataReady.then(() => {
-    addMapRestaurantSearch();
-    startBannerMap();
-  });
+  profileDataReady.then(addMapRestaurantSearch);
+  Promise.race([firstContentReady, accountAccessReady]).then(startBannerMap);
 }
 
 if (!bannerMapContainer.closest(".hero").hidden) initializeFeedMap();

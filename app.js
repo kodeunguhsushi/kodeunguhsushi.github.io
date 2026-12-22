@@ -30,6 +30,8 @@ let profileDetailsPending = false;
 let initialContentShown = false;
 let lastContentRead = 0;
 let contentRefreshPending = false;
+let resolveFirstContent;
+const firstContentReady = new Promise((resolve) => { resolveFirstContent = resolve; });
 
 function applySharedAccount() {
   managerAccount = sharedAdmin ? sharedAccount : null;
@@ -46,6 +48,7 @@ const accountAccessReady = browserAccessReady.then(async (allowed) => {
     profileDetailsPending = true;
     initialContentShown = true;
     render();
+    resolveFirstContent();
   } : undefined, allowed && !browserPassRestored ? firstContentRequest : undefined);
   lastContentRead = Date.now();
   applySharedAccount();
@@ -64,14 +67,12 @@ let isCommunityPage = standaloneTab === "community";
 const isMyCommentsPage = standaloneTab === "my-comments";
 const isNotificationsPage = standaloneTab === "notifications";
 const isMainTabPage = !isManagementPage && !isReviewPage && !isAuthorPage && !isMyCommentsPage && !isNotificationsPage;
-const firstContentRequest = (isMainTabPage || isReviewPage) && Date.parse(cachedBrowserPass()?.expires_at) > Date.now()
-  ? cloudRequest(cloudClient.auth.getSession())
-    .then(async ({ session }) => session ? {
-      accessToken: session.access_token,
-      content: await loadSharedContent(Promise.resolve(session)),
-    } : null)
-    .catch(() => null)
-  : undefined;
+const firstContentRequest = feedStartupRequest.then((startup) => {
+  if (!Array.isArray(startup?.items) || !Array.isArray(startup.profiles)) return null;
+  // Larger feeds use the full paged read before review editing becomes available.
+  if (startup.items.length > 100 || startup.profiles.length > 100) return null;
+  return { accessToken: startup.accessToken, content: buildSharedContent(startup.items, startup.profiles, startup.account) };
+});
 let reviewView = pageUrl.searchParams.get("view") === "mine" ? "mine" : "all";
 let reviewLoginRequest = null;
 const mapReviewSignupKey = "godeungeo-live-map-review-signup";

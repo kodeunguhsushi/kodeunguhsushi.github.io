@@ -86,6 +86,10 @@ async function loadSharedContent(sessionRequest) {
     cloudRows("sushi_members", "user_id,display_name,photo,approved,created_at", "user_id"),
     sessionRequest.then((session) => session ? cloudRequest(cloudClient.rpc("sushi_current_member")) : null),
   ]);
+  return buildSharedContent(items, profiles, account);
+}
+
+function buildSharedContent(items, profiles, account) {
   const rows = new Map(items.map((row) => [row.key, row]));
   const members = Object.fromEntries(profiles.map((row) => [row.user_id, {
     name: row.display_name, photo: row.photo, approval: row.approved ? "approved" : "pending", requestedAt: row.created_at,

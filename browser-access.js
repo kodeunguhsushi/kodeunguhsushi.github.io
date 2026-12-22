@@ -4,7 +4,8 @@ const browserAccessInput = document.getElementById("browser-access-code");
 const browserAccessError = document.getElementById("browser-access-error");
 const managementAccessForm = document.getElementById("management-browser-access-form");
 const browserPassKey = "godeungeo-browser-access";
-const isAccessManagement = new URL(location.href).searchParams.get("manage") === "1";
+const accessPageParams = new URL(location.href).searchParams;
+const isAccessManagement = accessPageParams.get("manage") === "1";
 let browserAccess = { required: false, expires_at: null };
 let browserExpiryTimer;
 let browserAccessCheck;
@@ -47,10 +48,10 @@ function applyBrowserAccess(status) {
   }
 }
 
-function checkBrowserAccess() {
+function checkBrowserAccess(initialStatus) {
   if (browserAccessCheck) return browserAccessCheck;
   browserAccessCheck = (async () => {
-    let status = await cloudRequest(cloudClient.rpc("sushi_browser_access"));
+    let status = initialStatus ?? await cloudRequest(cloudClient.rpc("sushi_browser_access"));
     const receipt = cachedBrowserPass();
     if (status.required && !status.expires_at && Date.parse(receipt?.expires_at) > Date.now()) {
       await ensureAccessSession();
@@ -130,7 +131,18 @@ managementAccessForm?.addEventListener("submit", async (event) => {
   }
 });
 
-const browserAccessReady = checkBrowserAccess().then((allowed) => {
+async function loadFeedStartup() {
+  const { session } = await cloudRequest(cloudClient.auth.getSession());
+  const response = await cloudRequest(cloudClient.rpc("sushi_feed_startup"));
+  const { session: current } = await cloudRequest(cloudClient.auth.getSession());
+  if (session?.access_token !== current?.access_token || typeof response?.access?.required !== "boolean") return null;
+  return { ...response, accessToken: current?.access_token };
+}
+
+const usesFeedStartup = document.getElementById("review-list") && !isAccessManagement
+  && !accessPageParams.has("author") && !["notifications", "my-comments"].includes(accessPageParams.get("tab"));
+const feedStartupRequest = usesFeedStartup ? loadFeedStartup().catch(() => null) : Promise.resolve(null);
+const browserAccessReady = feedStartupRequest.then((startup) => checkBrowserAccess(startup?.access)).then((allowed) => {
   if (!allowed && !isAccessManagement) showBrowserAccessGate();
   return allowed;
 });
