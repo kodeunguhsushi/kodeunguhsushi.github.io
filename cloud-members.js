@@ -71,10 +71,11 @@ function queueSharedWork(work) {
   return result;
 }
 
-async function cloudRows(table, fields, order) {
+async function cloudRows(table, fields, order, filter = (query) => query) {
   const rows = [];
   for (let offset = 0; ; offset += 500) {
-    const page = await cloudRequest(cloudClient.from(table).select(fields).order(order).range(offset, offset + 499));
+    const query = filter(cloudClient.from(table).select(fields));
+    const page = await cloudRequest(query.order(order).range(offset, offset + 499));
     rows.push(...page);
     if (page.length < 500) return rows;
   }

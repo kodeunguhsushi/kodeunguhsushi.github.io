@@ -1,4 +1,6 @@
 const communityTopicDuration = 7 * 24 * 60 * 60 * 1000;
+const feedCommunityRankingInterval = 24 * 60 * 60 * 1000;
+const feedCommunityRankingKey = "godeungeo-featured-community-ranking";
 const communityDeadlineFormat = new Intl.DateTimeFormat("ko-KR", {
   dateStyle: "medium",
   timeStyle: "short",
@@ -6,6 +8,11 @@ const communityDeadlineFormat = new Intl.DateTimeFormat("ko-KR", {
 });
 let communityRefreshTimer;
 let feedCommunityTimer;
+let feedCommunityRankingTimer;
+let lastFeedCommunityRankingAttempt = 0;
+let feedCommunityRanking = readFeedCommunityRanking();
+let feedCommunitySnapshot;
+let displayedFeedTopic;
 let nextCommunityDeadline = Infinity;
 let editingCommunityTopic = null;
 let editingCommunityComment = null;
@@ -197,12 +204,12 @@ function focusLinkedCommunityDiscussion() {
   comment.scrollIntoView({ block: "center" });
 }
 
-function renderCommunityAuthor(container, account) {
-  const profile = displayProfile(account);
+function renderCommunityAuthor(container, account, summary) {
+  const profile = summary ? { ...summary, initial: Array.from(summary.name)[0] } : displayProfile(account);
   avatar(container.querySelector(".avatar"), profile, "mini");
   const link = container.querySelector(".community-profile-link");
   link.querySelector("strong").textContent = profile.name;
-  if (hasAccount(account)) link.href = reviewAuthorUrl(account);
+  if (summary?.approved || hasAccount(account)) link.href = reviewAuthorUrl(account);
 }
 
 function renderCommunityComment(comment, topicId) {
@@ -250,10 +257,10 @@ function renderCommunityComment(comment, topicId) {
 }
 
 
-function createCommunityTopicCard(topic, deadline, now) {
+function createCommunityTopicCard(topic, deadline, now, profile) {
   const card = byId("community-topic-template").content.firstElementChild.cloneNode(true);
   card.id = "community-topic-" + topic.id;
-  renderCommunityAuthor(card, topic.author);
+  renderCommunityAuthor(card, topic.author, profile);
   card.querySelector("h3").textContent = topic.title;
   card.querySelector(".community-text").textContent = topic.body;
   renderDate(card.querySelector("time"), topic.date);
@@ -272,22 +279,112 @@ function createCommunityTopicCard(topic, deadline, now) {
   return card;
 }
 
+function readFeedCommunityRanking() {
+  try {
+    const value = JSON.parse(localStorage.getItem(feedCommunityRankingKey));
+    if (Number.isFinite(value?.updatedAt) && value.updatedAt <= Date.now()
+      && Array.isArray(value.topicIds)) return value;
+  } catch {
+    // Browsers can block access to local storage.
+  }
+  return { updatedAt: 0, topicIds: [] };
+}
+
+function rankFeedCommunityTopics(entries) {
+  return entries.sort((left, right) => right.score - left.score || right.deadline - left.deadline);
+}
+
+async function readActiveCommunityEngagement(now) {
+  const cutoff = new Date(now - communityTopicDuration).toISOString();
+  const rows = await cloudRows("sushi_content", "key,owner_id,created_at,payload,author:sushi_members(display_name,photo,approved)", "key",
+    (query) => query.eq("kind", "topic").gt("created_at", cutoff));
+  const entries = new Map();
+  for (const row of rows) {
+    const date = row.payload.date || row.created_at;
+    const deadline = Date.parse(date) + communityTopicDuration;
+    if (!(deadline > now)) continue;
+    const topic = { ...row.payload, id: scopedId(row.key), author: row.owner_id, date };
+    const profile = row.author && { name: row.author.display_name, photo: row.author.photo, approved: row.author.approved };
+    entries.set(row.key, { topic, profile, deadline, count: 0, score: 0 });
+  }
+  const keys = [...entries.keys()];
+  for (let offset = 0; offset < keys.length; offset += 100) {
+    const comments = await cloudRows("sushi_content", "parent_key,hearts:sushi_topic_comment_hearts(count)", "key",
+      (query) => query.eq("kind", "topic_comment").in("parent_key", keys.slice(offset, offset + 100))
+        .or("payload->>deleted.is.null,payload->>deleted.neq.true"));
+    for (const comment of comments) {
+      const entry = entries.get(comment.parent_key);
+      entry.count++;
+      entry.score += 1 + (comment.hearts?.[0]?.count ?? 0);
+    }
+  }
+  return rankFeedCommunityTopics([...entries.values()]);
+}
+
+async function refreshFeedCommunityRanking() {
+  if (isCommunityPage || document.hidden || !accountAccessAvailable || !browserCanView()) return;
+  clearTimeout(feedCommunityRankingTimer);
+  const now = Date.now();
+  const stored = readFeedCommunityRanking();
+  if (stored.updatedAt > feedCommunityRanking.updatedAt) {
+    feedCommunityRanking = stored;
+    renderFeedCommunityTopic();
+  }
+  const previousAttempt = Math.max(lastFeedCommunityRankingAttempt, feedCommunityRanking.updatedAt);
+  const remaining = previousAttempt + feedCommunityRankingInterval - now;
+  if (remaining > 0) {
+    feedCommunityRankingTimer = setTimeout(refreshFeedCommunityRanking, remaining);
+    return;
+  }
+  lastFeedCommunityRankingAttempt = now;
+  feedCommunityRankingTimer = setTimeout(refreshFeedCommunityRanking, feedCommunityRankingInterval);
+  try {
+    const entries = await readActiveCommunityEngagement(now);
+    if (!browserCanView()) return;
+    feedCommunitySnapshot = { state: saved, entries };
+    feedCommunityRanking = { updatedAt: now, topicIds: entries.map(({ topic }) => topic.id) };
+    try {
+      localStorage.setItem(feedCommunityRankingKey, JSON.stringify(feedCommunityRanking));
+    } catch {
+      // Keep the ranking in memory when local storage is unavailable.
+    }
+    if (!isCommunityPage) renderFeedCommunityTopic();
+  } catch {
+    // Keep the previous ranking when the refresh fails.
+  }
+}
+
 function renderFeedCommunityTopic() {
   const slot = byId("feed-community-topic");
   clearTimeout(feedCommunityTimer);
   const now = Date.now();
-  // Community data arrives in newest-first order from the feed.
-  const topic = !isCommunityPage && browserCanView()
-    ? communityTopics(saved).find((entry) => Date.parse(entry.date) + communityTopicDuration > now)
-    : null;
-  slot.hidden = !topic;
-  if (!topic) {
+  const active = new Map();
+  if (!isCommunityPage && browserCanView()) {
+    const entries = feedCommunitySnapshot?.state === saved ? feedCommunitySnapshot.entries :
+      communityTopics(saved).map((topic) => ({
+        topic, deadline: Date.parse(topic.date) + communityTopicDuration,
+        count: communityCommentCount(saved.communityComments?.[topic.id] || []),
+        score: communityTopicScore(topic, saved),
+      }));
+    for (const entry of entries) {
+      if (entry.deadline > now) active.set(entry.topic.id, entry);
+    }
+  }
+  const rankedId = feedCommunityRanking.topicIds.find((id) => active.has(id));
+  const featured = active.get(rankedId) || rankFeedCommunityTopics([...active.values()])[0];
+  slot.hidden = !featured;
+  if (!featured) {
+    displayedFeedTopic = null;
     slot.replaceChildren();
     return;
   }
 
-  const deadline = Date.parse(topic.date) + communityTopicDuration;
-  const card = createCommunityTopicCard(topic, deadline, now);
+  const { topic, deadline, count, profile } = featured;
+  feedCommunityTimer = setTimeout(renderFeedCommunityTopic, Math.max(0, deadline - Date.now()));
+  const displayKey = JSON.stringify([topic, deadline, count, profile || saved.members?.[topic.author]]);
+  if (displayKey === displayedFeedTopic) return;
+  displayedFeedTopic = displayKey;
+  const card = createCommunityTopicCard(topic, deadline, now, profile);
   const destination = card.id;
   card.removeAttribute("id");
   const label = document.createElement("p");
@@ -302,12 +399,10 @@ function renderFeedCommunityTopic() {
   const link = document.createElement("a");
   link.className = "feed-community-comments";
   link.href = "./?tab=community#" + encodeURIComponent(destination);
-  const count = communityCommentCount(saved.communityComments?.[topic.id] || []);
   link.textContent = `댓글 ${count.toLocaleString("ko-KR")}개`;
   link.setAttribute("aria-label", `${topic.title} 댓글 ${count.toLocaleString("ko-KR")}개 보기`);
   card.querySelector(".community-discussion").replaceWith(link);
   slot.replaceChildren(card);
-  feedCommunityTimer = setTimeout(renderFeedCommunityTopic, Math.min(communityTopicDuration, deadline - now));
 }
 
 function communityCommentCount(comments) {

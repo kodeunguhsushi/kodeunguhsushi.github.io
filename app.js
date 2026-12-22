@@ -1443,6 +1443,7 @@ function render() {
     return;
   }
   renderFeedCommunityTopic();
+  refreshFeedCommunityRanking();
   const showAll = !signedIn || reviewView === "all";
   byId("reviews-title").textContent = showAll ? "전체 후기" : "내 후기";
   byId("new-review").hidden = !signedIn;
@@ -1987,6 +1988,7 @@ if (isMainTabPage) {
     });
   }
   window.addEventListener("popstate", () => openMainTab(new URL(window.location.href), false));
+  document.addEventListener("visibilitychange", refreshFeedCommunityRanking);
 }
 if (isReviewPage || isAuthorPage) {
   byId("site-hero").hidden = true;
