@@ -15,6 +15,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous" defer></script>
   <script src="./cloud-members.js?v=browser-access" defer></script>
   <script src="./browser-access.js?v=1" defer></script>
+  <script src="./browser-guide.js?v=after-pin" defer></script>
   <script src="./join.js?v=browser-access" defer></script>
 </head>
 <body>
@@ -83,6 +84,20 @@
       <p class="error" id="browser-access-error" role="alert" hidden></p>
       <button class="primary" type="submit">확인</button>
     </form>
+  </dialog>
+  <dialog class="browser-guide" id="browser-guide" aria-labelledby="browser-guide-title" aria-describedby="browser-guide-description">
+    <h2 id="browser-guide-title">평소 쓰는 브라우저로 여시겠어요?</h2>
+    <p id="browser-guide-description">평소 쓰는 브라우저에서 열어 두면 나중에 더 쉽게 돌아올 수 있어요.</p>
+    <p class="browser-guide-instructions" id="browser-guide-instructions">앱 메뉴에서 ‘브라우저에서 열기’를 선택하거나, 링크를 복사해 평소 쓰는 브라우저의 주소창에 붙여넣으세요.</p>
+    <div class="browser-guide-actions">
+      <button type="button" class="primary" id="browser-guide-copy">링크 복사</button>
+      <form method="dialog"><button class="secondary" autofocus>여기서 계속</button></form>
+    </div>
+    <p class="muted" id="browser-guide-status" role="status" hidden></p>
+    <div id="browser-guide-manual-copy" hidden>
+      <label class="sr-only" for="browser-guide-link">복사할 사이트 주소</label>
+      <input id="browser-guide-link" type="url" readonly>
+    </div>
   </dialog>
 </body>
 </html>

@@ -1904,7 +1904,7 @@ if (isReviewPage) {
   byId("reviews").classList.add("review-page");
   byId("review-section-head").classList.add("sr-only");
 }
-accountAccessReady.then((ready) => {
+accountAccessReady.then(async (ready) => {
   byId("storage-status").hidden = ready || browserAccess.required;
   render();
   if (isCommunityPage) focusLinkedCommunityComment();
@@ -1913,7 +1913,10 @@ accountAccessReady.then((ready) => {
   }
   if (activeAccount) {
     const place = takeSignupPlace();
-    if (place) openReviewForm(null, place);
+    if (place) {
+      await browserGuideReady;
+      openReviewForm(null, place);
+    }
   }
 });
 
@@ -1935,13 +1938,14 @@ window.addEventListener("pageshow", ({ persisted }) => { if (persisted) refreshW
 
 const loginEntry = pageUrl.searchParams.get("login");
 if (loginEntry === "1" || (isManagementPage && loginEntry === "admin")) {
-  pageUrl.searchParams.delete("login");
-  history.replaceState(null, "", pageUrl);
-  if (loginEntry === "admin") {
-    accountAccessReady.then((ready) => {
-      if (ready && !sharedAdmin) showAdminLogin();
-    });
-  } else {
-    openAccountDialog();
-  }
+  Promise.all([accountAccessReady, browserGuideReady]).then(([ready]) => {
+    if (!ready) return;
+    pageUrl.searchParams.delete("login");
+    history.replaceState(null, "", pageUrl);
+    if (loginEntry === "admin") {
+      if (!sharedAdmin) showAdminLogin();
+    } else {
+      openAccountDialog();
+    }
+  });
 }

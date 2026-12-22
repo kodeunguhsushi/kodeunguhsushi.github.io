@@ -1,19 +1,21 @@
-(() => {
+const browserGuideReady = (async () => {
   const agent = navigator.userAgent;
   const isKakaoTalk = /KAKAOTALK/i.test(agent);
   const isInAppBrowser = isKakaoTalk || /Instagram|FBAN\/|FBAV\/|\bLine\/|NAVER\(inapp|;\s*wv\)/i.test(agent);
-  if (!isInAppBrowser || readSignIn()) return;
+  if (!isInAppBrowser) return;
 
   const currentUrl = new URL(location.href);
-  if (currentUrl.searchParams.has("manage") || currentUrl.searchParams.has("login")) return;
+  if (currentUrl.searchParams.has("manage") || !await browserAccessReady) return;
+  if (!browserAccess.required && (currentUrl.searchParams.has("login") || readSignIn())) return;
 
   const guide = document.getElementById("browser-guide");
-  if (typeof guide.showModal !== "function") return;
+  if (typeof guide?.showModal !== "function") return;
 
   const seenKey = "godeungeo-browser-guide-seen";
+  const visit = browserAccess.required ? browserAccess.expires_at : "1";
   try {
-    if (localStorage.getItem(seenKey)) return;
-    localStorage.setItem(seenKey, "1");
+    if (localStorage.getItem(seenKey) === visit) return;
+    localStorage.setItem(seenKey, visit);
   } catch {
     // The guide is still available if this browser disables storage.
   }
@@ -42,5 +44,7 @@
       status.textContent = "주소를 길게 눌러 복사한 뒤 평소 쓰는 브라우저에서 열어 주세요.";
     }
   });
+  const dismissed = new Promise((resolve) => guide.addEventListener("close", resolve, { once: true }));
   guide.showModal();
-})();
+  await dismissed;
+})().catch(() => {});
