@@ -136,7 +136,7 @@ begin
   update sushi_private.browser_gate
     set pin_hash = extensions.crypt(p_pin, extensions.gen_salt('bf', 10)), version = version + 1
     where singleton returning version into new_version;
-  delete from sushi_private.browser_gate_failures;
+  delete from sushi_private.browser_gate_failures where failed_at <= clock_timestamp();
   update storage.buckets set public = false where id = 'sushi-photos' and public;
   return sushi_private.issue_browser_pass(new_version);
 end;
