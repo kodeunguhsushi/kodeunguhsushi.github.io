@@ -161,6 +161,7 @@ input, textarea { width: 100%; color: var(--ink); background: var(--panel); bord
 textarea { resize: vertical; min-height: 64px; }
 .reviews { min-width: 0; }
 .section-head { margin-bottom: 16px; }
+#reviews-title:focus { outline: none; }
 .review-view { display: flex; gap: 5px; margin-bottom: 12px; }
 .review-view button { background: var(--panel); border: 1px solid var(--field); border-radius: 7px; padding: 7px 12px; font-size: .875rem; font-weight: 750; }
 .review-view button[aria-pressed="true"] { background: var(--accent-light); border-color: #bed5fa; color: var(--accent-ink); }
