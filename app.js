@@ -105,6 +105,12 @@ const likesSearch = byId("likes-search");
 const likesList = byId("likes-list");
 const photoGalleryTemplate = byId("photo-gallery-template");
 const deleteDialog = byId("delete-dialog");
+const commentEditDialog = byId("review-comment-edit-dialog");
+const commentEditForm = byId("review-comment-edit-form");
+const commentEditField = byId("review-comment-edit-text");
+const commentEditError = byId("review-comment-edit-error");
+const commentEditSubmit = commentEditForm.querySelector("[type=submit]");
+const commentEditCancel = commentEditForm.querySelector("[data-close]");
 const reviewForm = byId("review-form");
 const reviewBodyInput = byId("review-body");
 const reviewCategoryInput = byId("review-category");
@@ -143,6 +149,7 @@ let selectedReviewCategory = noReviewCategory;
 let editingReview = null;
 const reviewPlaceNames = new Map();
 let pendingDeletion = null;
+let pendingCommentEdit = null;
 let likesTarget = null;
 
 function kakaoPlaceUrl(placeId) {
@@ -426,6 +433,62 @@ byId("delete-confirm").addEventListener("click", () => {
 });
 deleteDialog.addEventListener("close", () => {
   if (!deleteDialog.open) pendingDeletion = null;
+});
+
+
+function openReviewCommentEditor(reviewId, comment, refresh) {
+  if (comment.author !== activeAccount || comment.deleted) return;
+  pendingCommentEdit = { reviewId, comment, refresh };
+  byId("review-comment-edit-title").textContent = comment.parentId ? "답글 수정" : "댓글 수정";
+  commentEditField.value = comment.text;
+  commentEditError.textContent = "";
+  commentEditDialog.showModal();
+  commentEditField.focus();
+}
+
+commentEditField.addEventListener("input", () => { commentEditError.textContent = ""; });
+commentEditDialog.addEventListener("close", () => {
+  if (!commentEditDialog.open) pendingCommentEdit = null;
+});
+commentEditDialog.addEventListener("cancel", (event) => {
+  if (commentEditSubmit.disabled) event.preventDefault();
+});
+commentEditForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!pendingCommentEdit || commentEditSubmit.disabled) return;
+  const { reviewId, comment, refresh } = pendingCommentEdit;
+  const text = commentEditField.value.trim();
+  if (!text) {
+    commentEditError.textContent = "내용을 입력해 주세요.";
+    return;
+  }
+
+  commentEditError.textContent = "";
+  commentEditField.readOnly = commentEditSubmit.disabled = commentEditCancel.disabled = true;
+  let stale = false;
+  try {
+    await saveChanges((state) => {
+      const current = savedReviewComments(state, reviewId);
+      const target = current.find((entry) => entry.id === comment.id);
+      if (!activeAccount || activeAccount !== comment.author || !target || target.author !== activeAccount ||
+          target.deleted || !findReview(state, reviewId) || target.text !== comment.text) {
+        stale = true;
+        throw new Error("Comment changed or unavailable");
+      }
+      const updated = current.map((entry) => entry === target ? { ...entry, text } : entry);
+      return { ...state, comments: { ...state.comments, [reviewId]: updated } };
+    });
+  } catch (error) {
+    commentEditError.textContent = stale || error.code === "40001"
+      ? "다른 곳에서 댓글이 변경됐어요. 새로고침한 뒤 다시 시도해 주세요."
+      : "수정 내용을 저장하지 못했어요. 다시 시도해 주세요.";
+    return;
+  } finally {
+    commentEditField.readOnly = commentEditSubmit.disabled = commentEditCancel.disabled = false;
+  }
+  commentEditDialog.close();
+  refresh();
+  announce.textContent = comment.parentId ? "답글을 수정했어요." : "댓글을 수정했어요.";
 });
 
 function withoutEntry(records, id) {
@@ -928,6 +991,7 @@ function setupReviewDiscussion(card, reviewId) {
   function renderComment(comment, hasReplies) {
     const row = commentTemplate.content.firstElementChild.cloneNode(true);
     const text = row.querySelector(".comment-text");
+    row.dataset.commentId = comment.id;
     if (isReviewPage) row.id = reviewCommentAnchor(reviewId, comment.id);
     if (comment.deleted) {
       row.classList.add("comment-deleted");
@@ -943,8 +1007,8 @@ function setupReviewDiscussion(card, reviewId) {
     row.querySelector(".author-temperature").dataset.author = comment.author;
     text.textContent = comment.text;
     if (!isReviewPage) text.href = reviewCommentUrl(reviewId, comment.id);
-    const replyTo = commentsById.get(comment.replyToId);
-    if (replyTo && !replyTo.deleted && replyTo.id !== comment.parentId) {
+    const replyTo = commentsById.get(comment.replyToId || comment.parentId);
+    if (replyTo && !replyTo.deleted) {
       const mention = row.querySelector(".comment-mention");
       mention.textContent = `@${displayProfile(replyTo.author).name} `;
       mention.href = reviewAuthorUrl(replyTo.author);
@@ -953,11 +1017,23 @@ function setupReviewDiscussion(card, reviewId) {
     row.querySelector(".comment-reply").addEventListener("click", () => openComposer(comment.id));
     bindReviewHeart(row.querySelector(".heart-control"), reviewId, error, comment.id);
     if (activeAccount && activeAccount === comment.author) {
+      const edit = row.querySelector(".comment-edit");
       const remove = row.querySelector(".comment-delete");
       const isReply = Boolean(comment.parentId);
       const label = isReply ? "답글 삭제" : "댓글 삭제";
-      remove.hidden = false;
-      remove.textContent = label;
+      edit.hidden = remove.hidden = false;
+      edit.setAttribute("aria-label", isReply ? "답글 수정" : "댓글 수정");
+      remove.setAttribute("aria-label", label);
+      edit.addEventListener("click", () => openReviewCommentEditor(reviewId, comment, () => {
+        if (!card.isConnected) {
+          render();
+          return;
+        }
+        renderComments();
+        updateCommentPanel();
+        const updated = commentList.querySelector(`[data-comment-id="${CSS.escape(comment.id)}"] .comment-edit`);
+        (updated || commentButton).focus({ preventScroll: true });
+      }));
       remove.addEventListener("click", () => confirmDeletion(
         label,
         hasReplies ? "댓글 내용을 삭제하고 이 댓글에 달린 답글은 남겨요." : "삭제한 내용은 복구할 수 없어요.",

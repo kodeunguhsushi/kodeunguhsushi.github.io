@@ -262,8 +262,8 @@ h2 { font-size: 1.35rem; line-height: 1.24; letter-spacing: -.045em; }
 .comment-content > .author-temperature { margin-inline-end: 6px; }
 .comment-mention { color: var(--accent-ink); font-weight: 700; }
 .comment-controls { display: flex; flex-wrap: wrap; gap: 0 6px; margin-left: -4px; }
-.comment-reply, .comment-delete, .reply-cancel { min-height: 34px; padding: 2px 4px; border: 0; border-radius: 5px; background: transparent; color: var(--muted); font-size: .78rem; font-weight: 750; }
-.comment-reply:hover, .reply-cancel:hover { color: var(--accent-ink); text-decoration: underline; }
+.comment-reply, .comment-edit, .comment-delete, .reply-cancel { min-height: 34px; padding: 2px 4px; border: 0; border-radius: 5px; background: transparent; color: var(--muted); font-size: .78rem; font-weight: 750; }
+.comment-reply:hover, .comment-edit:hover, .reply-cancel:hover { color: var(--accent-ink); text-decoration: underline; }
 .comment-delete:hover { text-decoration: underline; }
 .comment-deleted .comment-row { grid-template-columns: 1fr; color: var(--muted); }
 .comment-deleted .comment-content { padding-inline-start: 0; }
