@@ -213,5 +213,5 @@ alter policy "Members can find their own images" on storage.objects
     and (storage.foldername(name))[1] = (select public.sushi_current_member())::text);
 create policy "Browsers can download approved private photos" on storage.objects
   for select to authenticated
-  using (bucket_id = 'sushi-photos' and storage.allow_only_operation('object.get_authenticated'));
+  using (bucket_id = 'sushi-photos' and storage.allow_any_operation(array['object.get_authenticated', 'object.get_authenticated_info']));
 commit;
