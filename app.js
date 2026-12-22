@@ -1435,7 +1435,7 @@ function renderMemberManagement() {
 function renderTopAccountLinks() {
   const canManage = canManageMembers();
   byId("manage-link").hidden = !canManage;
-  byId("popular-link").hidden = !activeAccount;
+  byId("popular-link").hidden = isManagementPage || !activeAccount;
 }
 
 function render() {
