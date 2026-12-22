@@ -1928,7 +1928,6 @@ if (isManagementPage) {
 if (isManagementPage || isAuthorPage || isMyCommentsPage || isNotificationsPage) byId("bottom-feed").removeAttribute("aria-current");
 if (isNotificationsPage) {
   byId("site-hero").hidden = true;
-  byId("review-sample-note").hidden = true;
   byId("reviews").hidden = true;
   byId("notifications").hidden = false;
   byId("bottom-notifications").setAttribute("aria-current", "page");
@@ -1936,7 +1935,6 @@ if (isNotificationsPage) {
 }
 if (isMyCommentsPage) {
   byId("site-hero").hidden = true;
-  byId("review-sample-note").hidden = true;
   byId("reviews").hidden = true;
   byId("my-comments").hidden = false;
   myNavButton.setAttribute("aria-current", "page");
@@ -1947,7 +1945,6 @@ function showMainTab() {
   const communityLink = byId("bottom-community");
   byId("site-hero").hidden = isCommunityPage;
   if (isCommunityPage) byId("feed-community-topic").hidden = true;
-  byId("review-sample-note").hidden = isCommunityPage;
   byId("reviews").hidden = isCommunityPage;
   byId("community").hidden = !isCommunityPage;
   (isCommunityPage ? feedLink : communityLink).removeAttribute("aria-current");
@@ -1966,10 +1963,9 @@ function openMainTab(url, scrollToSection) {
   if (accountAccessAvailable) render();
   if (!isCommunityPage) document.dispatchEvent(new Event("feed-view-opened"));
   if (scrollToSection) {
-    if (!isCommunityPage && url.hash === "#reviews-title") {
-      const heading = byId("reviews-title");
-      heading.focus({ preventScroll: true });
-      heading.scrollIntoView({ block: "start" });
+    if (!isCommunityPage && url.hash === "#reviews") {
+      byId("reviews").scrollIntoView({ block: "start" });
+      byId("reviews-title").focus({ preventScroll: true });
     } else {
       window.scrollTo(0, 0);
     }

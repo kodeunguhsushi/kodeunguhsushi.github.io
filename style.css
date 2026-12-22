@@ -487,7 +487,8 @@ html:has(> .has-bottom-nav) {
 .community-meta { flex-wrap: wrap; }
 .community-profile-link[href]:hover { color: var(--accent-ink); }
 .community-card h3 { margin: 9px 0 6px; font-size: 1.2rem; line-height: 1.35; overflow-wrap: anywhere; }
-.feed-community-topic { padding-block: 14px; }
+.feed-community-topic { margin-block-end: 16px; }
+.feed-community-label { margin: 0 0 8px; }
 .feed-community-comments { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin-top: 14px; border-block-start: 1px solid var(--rule); color: var(--accent-ink); font-size: .9rem; font-weight: 800; text-decoration: none; }
 .feed-community-comments::after { width: 7px; height: 7px; margin-inline-end: 3px; border-block-start: 2px solid currentColor; border-inline-end: 2px solid currentColor; transform: rotate(45deg); content: ""; }
 .community-period { font-size: .8rem; }

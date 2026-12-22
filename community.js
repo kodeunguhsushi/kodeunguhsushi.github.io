@@ -290,6 +290,10 @@ function renderFeedCommunityTopic() {
   const card = createCommunityTopicCard(topic, deadline, now);
   const destination = card.id;
   card.removeAttribute("id");
+  const label = document.createElement("p");
+  label.className = "small-label feed-community-label";
+  label.textContent = "요즘 커뮤니티에서 핫한 글";
+  card.prepend(label);
   card.querySelector(".community-card-actions").remove();
   const link = document.createElement("a");
   link.className = "feed-community-comments";
