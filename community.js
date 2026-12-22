@@ -5,6 +5,7 @@ const communityDeadlineFormat = new Intl.DateTimeFormat("ko-KR", {
   timeZone: "Asia/Seoul",
 });
 let communityRefreshTimer;
+let feedCommunityTimer;
 let nextCommunityDeadline = Infinity;
 let editingCommunityTopic = null;
 let editingCommunityComment = null;
@@ -181,7 +182,14 @@ function communityCommentUrl(id) {
   return "./?tab=community#" + encodeURIComponent(communityCommentAnchor(id));
 }
 
-function focusLinkedCommunityComment() {
+function focusLinkedCommunityDiscussion() {
+  const topic = document.querySelector(".community-card[id]:target");
+  if (topic) {
+    topic.querySelector("details").open = true;
+    topic.querySelector("h3").focus({ preventScroll: true });
+    topic.scrollIntoView({ block: "start" });
+    return;
+  }
   const comment = document.querySelector(".community-comment:target");
   if (!comment) return;
   comment.closest("details").open = true;
@@ -241,6 +249,63 @@ function renderCommunityComment(comment, topicId) {
   return item;
 }
 
+
+function createCommunityTopicCard(topic, deadline, now) {
+  const card = byId("community-topic-template").content.firstElementChild.cloneNode(true);
+  card.id = "community-topic-" + topic.id;
+  renderCommunityAuthor(card, topic.author);
+  card.querySelector("h3").textContent = topic.title;
+  card.querySelector(".community-text").textContent = topic.body;
+  renderDate(card.querySelector("time"), topic.date);
+  const period = card.querySelector(".community-period");
+  const isActive = deadline > now;
+  period.toggleAttribute("data-active", isActive);
+  if (isActive) {
+    const end = document.createElement("time");
+    const endDate = new Date(deadline);
+    end.dateTime = endDate.toISOString();
+    end.textContent = communityDeadlineFormat.format(endDate);
+    period.append("진행 중 · ", end, "까지");
+  } else {
+    period.textContent = "게시 기간 종료 · 댓글과 사진 작성 가능";
+  }
+  return card;
+}
+
+function renderFeedCommunityTopic() {
+  const slot = byId("feed-community-topic");
+  clearTimeout(feedCommunityTimer);
+  const now = Date.now();
+  // Community data arrives in newest-first order from the feed.
+  const topic = !isCommunityPage && browserCanView()
+    ? communityTopics(saved).find((entry) => Date.parse(entry.date) + communityTopicDuration > now)
+    : null;
+  slot.hidden = !topic;
+  if (!topic) {
+    slot.replaceChildren();
+    return;
+  }
+
+  const deadline = Date.parse(topic.date) + communityTopicDuration;
+  const card = createCommunityTopicCard(topic, deadline, now);
+  const destination = card.id;
+  card.removeAttribute("id");
+  card.querySelector(".community-card-actions").remove();
+  const link = document.createElement("a");
+  link.className = "feed-community-comments";
+  link.href = "./?tab=community#" + encodeURIComponent(destination);
+  const count = communityCommentCount(saved.communityComments?.[topic.id] || []);
+  link.textContent = `댓글 ${count.toLocaleString("ko-KR")}개`;
+  link.setAttribute("aria-label", `${topic.title} 댓글 ${count.toLocaleString("ko-KR")}개 보기`);
+  card.querySelector(".community-discussion").replaceWith(link);
+  slot.replaceChildren(card);
+  feedCommunityTimer = setTimeout(renderFeedCommunityTopic, Math.min(communityTopicDuration, deadline - now));
+}
+
+function communityCommentCount(comments) {
+  return comments.filter((comment) => !comment.deleted).length;
+}
+
 function renderCommunity(openTopicId) {
   const current = byId("community-active-topics");
   const archive = byId("community-archive");
@@ -267,29 +332,12 @@ function renderCommunity(openTopicId) {
   const firstActiveId = activeTopics[0]?.topic.id;
 
   function createTopicCard({ topic, deadline }) {
-    const card = byId("community-topic-template").content.firstElementChild.cloneNode(true);
-    card.id = "community-topic-" + topic.id;
-    renderCommunityAuthor(card, topic.author);
-    card.querySelector("h3").textContent = topic.title;
-    card.querySelector(".community-text").textContent = topic.body;
-    renderDate(card.querySelector("time"), topic.date);
-    const period = card.querySelector(".community-period");
-    const isActive = deadline > now;
-    period.toggleAttribute("data-active", isActive);
-    if (isActive) {
-      const end = document.createElement("time");
-      const endDate = new Date(deadline);
-      end.dateTime = endDate.toISOString();
-      end.textContent = communityDeadlineFormat.format(endDate);
-      period.append("진행 중 · ", end, "까지");
-    } else {
-      period.textContent = "게시 기간 종료 · 댓글과 사진 작성 가능";
-    }
+    const card = createCommunityTopicCard(topic, deadline, now);
     const comments = saved.communityComments?.[topic.id] || [];
     const discussion = card.querySelector("details");
     discussion.open = openTopicId === topic.id || expanded.has(card.id)
       || (topic.id === firstActiveId && card.id !== previousLatestId);
-    const count = comments.filter((comment) => !comment.deleted).length;
+    const count = communityCommentCount(comments);
     const hearts = communityTopicScore(topic, saved) - count;
     const summary = `댓글 ${count.toLocaleString("ko-KR")}개`;
     discussion.querySelector("summary").textContent = hearts ? `${summary} · 하트 ${hearts.toLocaleString("ko-KR")}개` : summary;
@@ -384,9 +432,13 @@ function setupCommunity() {
   const topicName = byId("community-topic-name");
   const topicError = topicForm.querySelector(".community-error");
   byId("new-community-topic").addEventListener("click", () => openCommunityTopicForm());
-  window.addEventListener("hashchange", focusLinkedCommunityComment);
+  window.addEventListener("hashchange", focusLinkedCommunityDiscussion);
   document.addEventListener("visibilitychange", () => {
-    if (!isCommunityPage || document.hidden) return;
+    if (document.hidden) return;
+    if (!isCommunityPage) {
+      renderFeedCommunityTopic();
+      return;
+    }
     if (Date.now() >= nextCommunityDeadline) renderCommunity();
     refreshCommunityHearts();
   });

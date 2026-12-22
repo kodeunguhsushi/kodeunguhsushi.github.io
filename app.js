@@ -1442,6 +1442,7 @@ function render() {
     refreshCommunityHearts();
     return;
   }
+  renderFeedCommunityTopic();
   const showAll = !signedIn || reviewView === "all";
   byId("reviews-title").textContent = showAll ? "전체 후기" : "내 후기";
   byId("new-review").hidden = !signedIn;
@@ -1945,6 +1946,7 @@ function showMainTab() {
   const feedLink = byId("bottom-feed");
   const communityLink = byId("bottom-community");
   byId("site-hero").hidden = isCommunityPage;
+  if (isCommunityPage) byId("feed-community-topic").hidden = true;
   byId("review-sample-note").hidden = isCommunityPage;
   byId("reviews").hidden = isCommunityPage;
   byId("community").hidden = !isCommunityPage;
@@ -1972,7 +1974,7 @@ function openMainTab(url, scrollToSection) {
       window.scrollTo(0, 0);
     }
   }
-  if (isCommunityPage && url.hash) focusLinkedCommunityComment();
+  if (isCommunityPage && url.hash) focusLinkedCommunityDiscussion();
   if (Date.now() - lastContentRead > 15000) refreshWhenVisible();
 }
 
@@ -2015,7 +2017,7 @@ accountAccessReady.then(async (ready) => {
   } else {
     render();
   }
-  if (isCommunityPage) focusLinkedCommunityComment();
+  if (isCommunityPage) focusLinkedCommunityDiscussion();
   if (isReviewPage && pageUrl.hash.startsWith("#comment-")) {
     document.querySelector(".comment-item:target")?.scrollIntoView({ block: "center" });
   }

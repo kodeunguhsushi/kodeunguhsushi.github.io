@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="preconnect" href="https://hcbsmnjkhaphiznxssst.supabase.co" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..900&amp;display=swap" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="./style.css?v=community-profile-photos">
+  <link rel="stylesheet" href="./style.css?v=feed-community-topic">
   <script src="./kakao-maps.js" data-kakao-maps-key="9cca2c91d44d347af6a253d596c06b08" defer></script>
   <script src="./google-maps.js?v=map-startup" data-google-maps-key="AIzaSyAsbT01iz8ZkPuL5cWgd87Yfi_LML6bKAY" data-google-map-id="b03e394f5cefa157fd13182b" defer></script>
   <script src="./profile-data.js?v=photo-placeholder" defer></script>
@@ -31,9 +31,9 @@
   <script src="./cloud-members.js?v=seoul-20261222" defer></script>
   <script src="./browser-access.js?v=photo-placeholder" defer></script>
   <script src="./browser-guide.js?v=show-once" defer></script>
-  <script src="./community.js?v=community-profile-photos" defer></script>
+  <script src="./community.js?v=feed-community-topic" defer></script>
   <script src="./notifications.js?v=photo-placeholder" defer></script>
-  <script src="./app.js?v=photo-placeholder" defer></script>
+  <script src="./app.js?v=feed-community-topic" defer></script>
   <script src="./banner-map.js?v=map-startup" defer></script>
 </head>
 <body class="has-bottom-nav">
@@ -48,6 +48,7 @@
   </header>
   <main>
     <p class="frame error" id="storage-status" role="alert" hidden>서버에 연결하지 못했어요. 잠시 후 새로고침해 주세요.</p>
+    <section class="frame feed-community-topic" id="feed-community-topic" aria-label="진행 중인 커뮤니티 발제" hidden></section>
     <section class="hero" id="site-hero" aria-labelledby="hero-title">
       <div class="frame hero-layout">
         <div class="hero-copy">
@@ -228,7 +229,7 @@
   <footer class="site-footer"><div class="frame"><a href="./info.html">이용 및 개인정보 안내</a></div></footer>
   <nav class="bottom-nav" aria-label="하단 메뉴">
     <div class="bottom-nav-items">
-      <a class="bottom-nav-item" id="bottom-feed" href="./#reviews-title" aria-current="page">
+      <a class="bottom-nav-item" id="bottom-feed" href="./" aria-current="page">
         <span class="bottom-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="17" rx="3"/><path d="M8 8.5h8M8 12h8M8 15.5h5"/></svg></span>
         <span>피드</span>
       </a>
