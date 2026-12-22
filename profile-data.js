@@ -196,8 +196,108 @@ function createPhotoAttachments(form, limit) {
   const count = form.querySelector(".photo-upload-count");
   const hint = form.querySelector(".photo-order-hint");
   const status = form.querySelector(".photo-order-status");
+  const dialog = form.closest("dialog");
   const attachments = [];
   let selected = null;
+  let drag = null;
+  let suppressDragClick = false;
+
+  function movePhoto(from, to) {
+    if (from === to) return;
+    const [photo] = attachments.splice(from, 1);
+    attachments.splice(to, 0, photo);
+    selected = null;
+    status.textContent = `${from + 1}번 사진을 ${to + 1}번으로 옮겼어요.`;
+    render();
+    previews.children[to].querySelector(".photo-order").focus({ preventScroll: true });
+  }
+
+  function dragScrollStep(position, start, end) {
+    const edge = 24;
+    if (position >= start && position < start + edge) return -8;
+    if (position <= end && position > end - edge) return 8;
+    return 0;
+  }
+
+  function photoAt(x, y) {
+    const item = document.elementFromPoint(x, y)?.closest("li");
+    return item?.parentElement === previews ? item : null;
+  }
+
+  function updateDrag() {
+    const { x, y, source } = drag;
+    const strip = previews.getBoundingClientRect();
+    if (y >= strip.top && y <= strip.bottom && previews.scrollWidth > previews.clientWidth) {
+      previews.scrollLeft += dragScrollStep(x, strip.left, strip.right);
+    }
+    const viewport = dialog.getBoundingClientRect();
+    if (x >= viewport.left && x <= viewport.right && dialog.scrollHeight > dialog.clientHeight) {
+      dialog.scrollTop += dragScrollStep(y, viewport.top, viewport.bottom);
+    }
+    const target = photoAt(x, y);
+    if (drag.target !== target) {
+      drag.target?.classList.remove("photo-drop-target");
+      if (target !== source) target?.classList.add("photo-drop-target");
+      drag.target = target;
+    }
+    drag.frame = requestAnimationFrame(updateDrag);
+  }
+
+  function clearDrag() {
+    if (!drag) return;
+    cancelAnimationFrame(drag.frame);
+    drag.source.classList.remove("photo-drag-source");
+    drag.target?.classList.remove("photo-drop-target");
+    previews.classList.remove("is-photo-dragging");
+    drag = null;
+  }
+
+  previews.addEventListener("pointerdown", (event) => {
+    if (!event.isPrimary || event.button !== 0 || previews.inert || drag) return;
+    suppressDragClick = false;
+    const order = event.target.closest(".photo-order");
+    if (!order) return;
+    const { pointerId, clientX: x, clientY: y } = event;
+    drag = { pointerId, startX: x, startY: y, x, y, source: order.parentElement, target: null, frame: 0 };
+    order.setPointerCapture(pointerId);
+  });
+
+  previews.addEventListener("pointermove", (event) => {
+    if (drag?.pointerId !== event.pointerId) return;
+    drag.x = event.clientX;
+    drag.y = event.clientY;
+    if (drag.frame || Math.hypot(drag.x - drag.startX, drag.y - drag.startY) < 7) return;
+    previews.classList.add("is-photo-dragging");
+    drag.source.classList.add("photo-drag-source");
+    updateDrag();
+  });
+
+  previews.addEventListener("pointerup", (event) => {
+    if (drag?.pointerId !== event.pointerId) return;
+    if (!drag.frame) {
+      clearDrag();
+      return;
+    }
+    const items = [...previews.children];
+    const from = items.indexOf(drag.source);
+    const to = items.indexOf(photoAt(event.clientX, event.clientY));
+    suppressDragClick = true;
+    clearDrag();
+    if (to !== -1) movePhoto(from, to);
+  });
+
+  function cancelPointerDrag(event) {
+    if (drag?.pointerId === event.pointerId) clearDrag();
+  }
+  previews.addEventListener("pointercancel", cancelPointerDrag);
+  previews.addEventListener("lostpointercapture", cancelPointerDrag);
+  previews.addEventListener("click", (event) => {
+    if (!suppressDragClick || event.detail === 0) return;
+    suppressDragClick = false;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
+
 
   function render() {
     const canReorder = attachments.length > 1;
@@ -209,6 +309,7 @@ function createPhotoAttachments(form, limit) {
       const item = document.createElement("li");
       const image = document.createElement("img");
       const position = index + 1;
+      image.draggable = false;
       image.alt = canReorder ? "" : `첨부 사진 ${position}`;
       setClubImage(image, attachment.url);
       if (canReorder) {
@@ -226,11 +327,8 @@ function createPhotoAttachments(form, limit) {
             selected = null;
             status.textContent = "사진 선택을 취소했어요.";
           } else if (selected) {
-            const from = attachments.indexOf(selected);
-            attachments.splice(from, 1);
-            attachments.splice(index, 0, selected);
-            selected = null;
-            status.textContent = `${from + 1}번 사진을 ${position}번으로 옮겼어요.`;
+            movePhoto(attachments.indexOf(selected), index);
+            return;
           } else {
             selected = attachment;
             status.textContent = `${position}번 사진을 선택했어요. 옮길 위치를 눌러 주세요.`;
@@ -271,6 +369,8 @@ function createPhotoAttachments(form, limit) {
       render();
     },
     reset(urls = []) {
+      clearDrag();
+      suppressDragClick = false;
       for (const { file, url } of attachments.splice(0)) {
         if (file) URL.revokeObjectURL(url);
       }
@@ -280,6 +380,7 @@ function createPhotoAttachments(form, limit) {
       render();
     },
     setBusy(busy) {
+      if (busy) clearDrag();
       previews.inert = busy;
       input.disabled = busy || attachments.length >= limit;
     },
