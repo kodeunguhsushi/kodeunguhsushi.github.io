@@ -72,6 +72,9 @@ function renderGoogleReviewTitle(heading, fallback, placeId, detailPage) {
       if (!heading.isConnected) return;
       const details = googlePlaceDetails(placeId, ["name", "attribution"]);
       details.className = "review-google-title";
+      details.setAttribute("orientation", "horizontal");
+      details.setAttribute("aria-hidden", "true");
+      details.inert = true;
       heading.classList.add("has-google-title");
       const discard = () => {
         clearTimeout(timeout);
@@ -82,8 +85,13 @@ function renderGoogleReviewTitle(heading, fallback, placeId, detailPage) {
       details.addEventListener("gmp-error", discard, { once: true });
       details.addEventListener("gmp-load", () => {
         clearTimeout(timeout);
-        fallback.textContent = detailPage ? "구글맵" : "후기 보기";
-        fallback.setAttribute("aria-label", detailPage ? "구글맵에서 가게 보기" : "이 가게 후기 보기");
+        details.removeAttribute("aria-hidden");
+        details.inert = false;
+        fallback.hidden = detailPage;
+        if (!detailPage) {
+          fallback.textContent = "후기 보기";
+          fallback.setAttribute("aria-label", "이 가게 후기 보기");
+        }
         heading.classList.add("google-title-ready");
       }, { once: true });
       heading.prepend(details);

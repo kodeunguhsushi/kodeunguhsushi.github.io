@@ -225,7 +225,7 @@ h2 { font-size: 1.35rem; line-height: 1.24; letter-spacing: -.045em; }
   min-width: 0;
 }
 .restaurant:not(.google-title-ready) .review-google-title { position: absolute; inset: 0 auto auto 0; width: 100%; opacity: 0; pointer-events: none; }
-.restaurant.google-title-ready { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.restaurant.google-title-ready:has(> a:not([hidden])) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
 .restaurant.google-title-ready > a { color: var(--accent-ink); font-size: .8rem; font-weight: 750; white-space: nowrap; }
 .review-category { width: fit-content; margin-top: 6px; padding: 1px 7px; border-radius: 5px; background: var(--accent-light); color: var(--accent-ink); font-size: .78rem; font-weight: 750; }
 .rating-stars { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center; }
