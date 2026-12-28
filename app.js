@@ -332,15 +332,24 @@ function clearRestaurantResults() {
   restaurantSelection.replaceChildren();
 }
 
-function setGoogleReviewPlace(id, location, name) {
+function setGoogleReviewPlace(id, location, query, showPreview = false) {
   selectedReviewPlace = {
-    query: name,
-    place: { id, location, place_name: name, provider: "google" },
+    query,
+    place: { id, location, place_name: query, provider: "google" },
   };
   clearRestaurantResults();
   restaurantSearchStatus.textContent = editingReview
     ? "저장하면 선택한 가게가 지도에 표시돼요."
     : "후기를 올리면 지도에 표시돼요.";
+  const fields = showPreview ? ["name", "address", "media", "rating", "attribution"] : ["name", "attribution"];
+  restaurantSelection.append(googlePlaceDetails(id, fields));
+  restaurantSelection.hidden = false;
+  if (showPreview) {
+    restaurantDetailLink.href = googlePlaceUrl(id, query);
+    restaurantDetailLink.hidden = false;
+  } else {
+    loadGoogleMaps().then((maps) => maps.importLibrary("places")).catch(() => {});
+  }
 }
 
 async function searchRestaurants() {
@@ -367,11 +376,7 @@ async function searchRestaurants() {
     });
     search.addEventListener("gmp-select", ({ place }) => {
       if (version !== restaurantSearchVersion || !place?.id) return;
-      setGoogleReviewPlace(place.id, place.location, query);
-      restaurantDetailLink.href = googlePlaceUrl(place.id, query);
-      restaurantDetailLink.hidden = false;
-      restaurantSelection.append(googlePlaceDetails(place.id, ["name", "address", "media", "rating", "attribution"]));
-      restaurantSelection.hidden = false;
+      setGoogleReviewPlace(place.id, place.location, query, true);
       restaurantInput.focus();
     });
     search.setAttribute("orientation", "horizontal");
@@ -1190,6 +1195,7 @@ function renderReview(review, preloadCover = false) {
     placeLink.dataset.reviewPlaceProvider = review.placeProvider || "kakao";
     updateReviewPlaceLink(placeLink, restaurantName);
     restaurant.replaceChildren(placeLink);
+    if (review.placeProvider === "google" && review.placeId) renderGoogleReviewTitle(restaurant, placeLink, review.placeId, isReviewPage);
   }
   const category = reviewCategoryName(review);
   if (category !== noReviewCategory) {
@@ -1922,7 +1928,6 @@ reviewForm.addEventListener("submit", async (event) => {
   document.dispatchEvent(new Event("review-categories-changed"));
   const commentDraft = previous && reviewList.querySelector(".comment-form textarea")?.value;
   if (selected) {
-    showReviewPlaceName(selected.place);
     if (!previous) document.dispatchEvent(new CustomEvent("review-place-posted", { detail: selected.place }));
   }
   render();

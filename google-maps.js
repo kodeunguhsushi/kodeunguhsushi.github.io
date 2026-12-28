@@ -49,9 +49,54 @@ function googlePlaceUrl(id, name) {
 function googlePlaceDetails(id, fields) {
   const details = document.createElement("gmp-place-details-compact");
   const request = document.createElement("gmp-place-details-place-request");
-  request.place = id;
+  request.setAttribute("place", id);
   details.append(request, ...fields.map((field) => document.createElement("gmp-place-" + field)));
   return details;
+}
+
+const googleReviewTitles = new WeakMap();
+const googleReviewTitleObserver = "IntersectionObserver" in window ? new IntersectionObserver((entries, observer) => {
+  for (const { target, isIntersecting } of entries) {
+    if (!isIntersecting && target.isConnected) continue;
+    observer.unobserve(target);
+    if (isIntersecting) googleReviewTitles.get(target)?.();
+    googleReviewTitles.delete(target);
+  }
+}) : null;
+
+function renderGoogleReviewTitle(heading, fallback, placeId, detailPage) {
+  async function loadTitle() {
+    try {
+      const maps = await loadGoogleMaps();
+      await maps.importLibrary("places");
+      if (!heading.isConnected) return;
+      const details = googlePlaceDetails(placeId, ["name", "attribution"]);
+      details.className = "review-google-title";
+      heading.classList.add("has-google-title");
+      const discard = () => {
+        clearTimeout(timeout);
+        details.remove();
+        heading.classList.remove("has-google-title");
+      };
+      const timeout = setTimeout(discard, 8000);
+      details.addEventListener("gmp-error", discard, { once: true });
+      details.addEventListener("gmp-load", () => {
+        clearTimeout(timeout);
+        fallback.textContent = detailPage ? "구글맵" : "후기 보기";
+        fallback.setAttribute("aria-label", detailPage ? "구글맵에서 가게 보기" : "이 가게 후기 보기");
+        heading.classList.add("google-title-ready");
+      }, { once: true });
+      heading.prepend(details);
+    } catch {
+      // Keep the plain review link if the place name cannot load.
+    }
+  }
+  if (googleReviewTitleObserver) {
+    googleReviewTitles.set(heading, loadTitle);
+    googleReviewTitleObserver.observe(heading);
+  } else {
+    requestAnimationFrame(loadTitle);
+  }
 }
 
 async function googleRestaurantSearch(query, { includePreview = false } = {}) {
