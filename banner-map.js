@@ -282,9 +282,11 @@ function setupReviewCategoryFilters(pins, showPin, framePins) {
   };
 }
 
-function createReviewMapPin({ id, name, provider }) {
+function createReviewMapPin({ id, name: mapName, provider }) {
   const reviews = getReviewMapPlaces(provider).get(id)?.reviews;
   if (!reviews?.length) return null;
+  const namedReview = provider === "google" && reviews.find((review) => review.restaurant?.trim());
+  const name = namedReview ? namedReview.restaurant.trim() : mapName;
 
   const ratings = reviews.map((review) => review.rating).filter(isReviewRating);
   const average = ratings.length

@@ -1195,7 +1195,9 @@ function renderReview(review, preloadCover = false) {
     placeLink.dataset.reviewPlaceProvider = review.placeProvider || "kakao";
     updateReviewPlaceLink(placeLink, restaurantName);
     restaurant.replaceChildren(placeLink);
-    if (review.placeProvider === "google" && review.placeId) renderGoogleReviewTitle(restaurant, placeLink, review.placeId, isReviewPage);
+    if (review.placeProvider === "google" && review.placeId && !review.restaurant?.trim()) {
+      renderGoogleReviewTitle(restaurant, placeLink, review.placeId, isReviewPage);
+    }
   }
   const category = reviewCategoryName(review);
   if (category !== noReviewCategory) {
@@ -1608,7 +1610,7 @@ function openReviewForm(review = null, place = null) {
   reviewClose.setAttribute("aria-label", review ? "후기 수정 닫기" : "후기 작성 닫기");
   reviewSubmit.textContent = review ? "수정 저장" : "후기 올리기";
   if (review) {
-    restaurantInput.value = review.placeQuery || review.restaurant || "";
+    restaurantInput.value = review.restaurant || review.placeQuery || "";
     reviewBodyInput.value = review.body || "";
     const originalRating = isReviewRating(review.rating) && ratingOptions.querySelector(`input[value="${review.rating}"]`);
     if (originalRating) originalRating.checked = true;
@@ -1894,7 +1896,11 @@ reviewForm.addEventListener("submit", async (event) => {
       updates.placeId = selected.place.id;
       updates.placeQuery = selected.query;
       updates.placeProvider = selected.place.provider;
-    } else if (previous?.placeId && restaurant === previous.placeQuery?.trim()) {
+      if (previous?.placeId === updates.placeId && previous.placeProvider === updates.placeProvider) {
+        updates.restaurant = previous.restaurant;
+      }
+    } else if (previous?.placeId && restaurant === (previous.restaurant || previous.placeQuery)?.trim()) {
+      updates.restaurant = previous.restaurant;
       updates.placeId = previous.placeId;
       updates.placeQuery = previous.placeQuery;
       updates.placeProvider = previous.placeProvider;
