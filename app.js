@@ -1166,6 +1166,17 @@ function setupReviewDiscussion(card, reviewId) {
   updateCommentPanel();
 }
 
+function reviewPreviewText(text) {
+  const previewLimit = 100;
+  const preview = text.replace(/\s+/gu, " ").trim();
+  const characters = Array.from(preview);
+  if (characters.length <= previewLimit) return preview;
+  const excerpt = characters.slice(0, previewLimit).join("");
+  const lastSpace = excerpt.lastIndexOf(" ");
+  const end = characters[previewLimit] !== " " && lastSpace >= excerpt.length - 12 ? lastSpace : excerpt.length;
+  return excerpt.slice(0, end).trimEnd().replace(/[.…]+$/u, "") + "....";
+}
+
 function renderReview(review, preloadCover = false) {
   const card = reviewTemplate.content.firstElementChild.cloneNode(true);
   card.id = `review-${review.id}`;
@@ -1206,7 +1217,8 @@ function renderReview(review, preloadCover = false) {
     badge.hidden = false;
   }
   const body = card.querySelector(".review-body a");
-  body.textContent = [review.title, review.body].filter(Boolean).join("\n\n");
+  const reviewText = [review.title, review.body].filter(Boolean).join("\n\n");
+  body.textContent = isReviewPage ? reviewText : reviewPreviewText(reviewText);
   if (!isReviewPage) body.href = reviewUrl;
   if (isReviewRating(review.rating)) {
     const rating = card.querySelector(".review-rating");
